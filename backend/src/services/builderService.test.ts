@@ -44,6 +44,13 @@ describe('P1 builder request fidelity and failure boundaries', () => {
     expect(mocks.client).not.toHaveBeenCalled();
   });
 
+  it('uses the current NVIDIA model when no model override is configured', () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'test-provider-key');
+    vi.stubEnv('NVIDIA_MODEL', '');
+    expect(getAiClient({ provider: 'nvidia' })?.model).toBe('nvidia/nemotron-3.5-bolt-e4b');
+    expect(mocks.client).toHaveBeenCalledWith(expect.objectContaining({ baseURL: 'https://integrate.api.nvidia.com/v1' }));
+  });
+
   it.each(['Je suis étudiante, pas ingénieure. Garde mon nom : أمينة بن علي.', 'I am a beginner learning Kubernetes. No employment or metrics.', 'Use only ivory and red. Keep my Spanish text.'])('passes the exact request without inferred roles or forced palettes: %s', async request => {
     stream([]);
     const before = fixture();
@@ -53,6 +60,8 @@ describe('P1 builder request fidelity and failure boundaries', () => {
     expect(payload.request).toBe(request);
     expect(payload.portfolio.sections[0].data.name).toBe('أمينة بن علي');
     expect(messages[0].content).toContain('Missing facts stay empty');
+    expect(messages[0].content).toContain('/sections/{sectionIndex}/data/projects/{projectIndex}');
+    expect(payload.sectionPaths[1]).toEqual({ id: 'projects', type: 'projects', path: '/sections/1/data' });
     expect(messages[0].content).not.toMatch(/2-3 realistic career milestones|set hero title to|world.s premier/);
   });
 
@@ -120,6 +129,7 @@ describe('P1 builder request fidelity and failure boundaries', () => {
     mocks.create.mockResolvedValueOnce({ choices: [{ message: { content: JSON.stringify(expected) } }] });
     expect(await generatePortfolioFromPrompt('My exact profile', { provider: 'groq' })).toEqual(expected);
     expect(mocks.create.mock.calls[0][0].messages[0].content).toContain('Return one complete portfolio document');
+    expect(mocks.create.mock.calls[0][0].messages[0].content).toContain('Never output [ASSET_OMITTED]');
     mocks.create.mockResolvedValueOnce({ choices: [{ message: { content: '[]' } }] });
     await expect(generatePortfolioFromPrompt('My exact profile', { provider: 'groq' })).rejects.toMatchObject({ code: 'INVALID_AI_OUTPUT' });
   });

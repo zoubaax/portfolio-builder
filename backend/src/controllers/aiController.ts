@@ -1,3 +1,4 @@
+import { DEFAULT_NVIDIA_MODEL } from '../config/aiModels.js';
 import { Request, Response } from 'express';
 import {
   streamAiEdit,
@@ -19,7 +20,7 @@ export const aiController = {
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { portfolio, prompt, provider, byokKey, sectionId } = req.body;
     const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
+    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     if (!portfolio || !prompt) {
       return sendError(res, 'BAD_REQUEST', 'Missing portfolio schema or prompt', 400);
@@ -85,7 +86,7 @@ export const aiController = {
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { description, provider, byokKey } = req.body;
     const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
+    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!description?.trim()) {
@@ -178,7 +179,7 @@ export const aiController = {
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { name, owner, language, topics, rawDescription, readmeContent, provider, byokKey } = req.body;
     const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
+    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!name) {
@@ -233,7 +234,7 @@ export const aiController = {
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { prompt, provider, byokKey } = req.body;
     const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
+    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!prompt || typeof prompt !== 'string') {

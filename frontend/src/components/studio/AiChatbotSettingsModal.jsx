@@ -51,8 +51,8 @@ const PROVIDER_OPTIONS = [
     name: 'NVIDIA NIM',
     desc: 'Modèles open source optimisés sur GPUs NVIDIA',
     models: [
-      { id: 'meta/llama-3.2-11b-vision-instruct', label: 'Llama 3.2 11B Vision Instruct' },
-      { id: 'meta/llama-3.1-70b-instruct', label: 'Llama 3.1 70B Instruct' },
+      { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt E4B' },
+      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B' },
     ],
     placeholder: 'nvapi-... (Clé API NVIDIA NIM)',
     badge: 'NVIDIA',

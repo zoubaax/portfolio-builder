@@ -36,8 +36,8 @@ export async function editPortfolio(ai: Client, current: any, prompt: string, on
   const stream = await ai.client.chat.completions.create({
     model: ai.model, temperature: 0, stream: true,
     messages: [
-      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn an RFC 6902 JSON Patch array. Use add for missing properties. Return [] if no change is needed.${sectionId ? '\nOnly edit the section identified by targetSectionId; preserve its ID and every other section and document field.' : ''}` },
-      { role: 'user', content: JSON.stringify({ portfolio: stripHeavyBase64(source), targetSectionId: sectionId, request: prompt }) },
+      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn an RFC 6902 JSON Patch array. Use add for missing properties. Return [] if no change is needed. Patch paths are rooted at the whole document. Use sectionPaths to find the actual section array index. A project array item path has the form /sections/{sectionIndex}/data/projects/{projectIndex}; never repeat projects in that path.${sectionId ? '\nOnly edit the section identified by targetSectionId; preserve its ID and every other section and document field.' : ''}` },
+      { role: 'user', content: JSON.stringify({ portfolio: stripHeavyBase64(source), sectionPaths: source.sections.map((section, index) => ({ id: section.id, type: section.type, path: `/sections/${index}/data` })), targetSectionId: sectionId, request: prompt }) },
     ],
   });
   let text = '';
@@ -66,7 +66,7 @@ export async function generatePortfolio(ai: Client, description: string) {
   const response = await ai.client.chat.completions.create({
     model: ai.model, temperature: 0,
     messages: [
-      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn one complete portfolio document, not JSON Patch. Include only requested sections or sections supported by supplied facts. Missing personal facts must remain empty.` },
+      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn one complete portfolio document, not JSON Patch. Include only requested sections or sections supported by supplied facts. Missing personal facts must remain empty. For a new portfolio, no image or asset exists: leave avatar and project image empty or omit them. Never output [ASSET_OMITTED]. Keep supplied names and project titles exactly as written, even when other visible text uses a requested language. Do not add tags, categories, or sections merely to fill a template.` },
       { role: 'user', content: description },
     ],
   });

@@ -4,6 +4,7 @@ import { aiUsageService, estimateTokens } from './aiUsageService.js';
 import OpenAI from 'openai';
 import dotenv from 'dotenv';
 import { editPortfolio, generatePortfolio } from './builderService.js';
+import { DEFAULT_NVIDIA_MODEL, NVIDIA_CHAT_MODELS } from '../config/aiModels.js';
 export { stripHeavyBase64 } from './builderService.js';
 
 dotenv.config();
@@ -54,7 +55,7 @@ export const getAiClient = (config: AiClientConfig = {}) => {
         apiKey: process.env.NVIDIA_API_KEY,
         baseURL: 'https://integrate.api.nvidia.com/v1',
       }),
-      model: config.byokModel || process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct',
+      model: config.byokModel || process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
       provider: 'nvidia',
     };
   }
@@ -591,14 +592,14 @@ export async function chatWithPortfolioAi(
     openai: ['gpt-4o-mini', 'gpt-4o'],
     gemini: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash'],
     groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
-    nvidia: ['meta/llama-3.2-11b-vision-instruct', 'meta/llama-3.1-70b-instruct'],
+    nvidia: [...NVIDIA_CHAT_MODELS],
   };
 
   const DEFAULT_MODELS: Record<string, string> = {
     openai: 'gpt-4o-mini',
     gemini: 'gemini-1.5-flash',
     groq: 'llama-3.3-70b-versatile',
-    nvidia: process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct',
+    nvidia: process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
   };
 
   // Enforce economical default model when server platform key is used (prevents Denial of Wallet)

@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { NVIDIA_CHAT_MODELS } from '../config/aiModels.js';
 
 export const chatbotModels = {
   openai: ['gpt-4o-mini', 'gpt-4o'],
   gemini: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash'],
   groq: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'],
-  nvidia: ['meta/llama-3.2-11b-vision-instruct', 'meta/llama-3.1-70b-instruct'],
+  nvidia: NVIDIA_CHAT_MODELS,
 } as const;
 export type ChatbotProvider = keyof typeof chatbotModels;
 
