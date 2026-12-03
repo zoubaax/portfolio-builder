@@ -14,35 +14,17 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-/**
- * Validates external image URLs to prevent Server-Side Request Forgery (SSRF)
- * Blocks private IP ranges, localhost, AWS/cloud metadata services, and non-HTTPS protocols.
- */
-function isSafePublicImageUrl(urlStr) {
+const DEFAULT_OG_IMAGE_HOSTS = new Set(['github.com', 'avatars.githubusercontent.com', 'images.unsplash.com']);
+
+/** Only approved public image hosts may appear in server-generated OG metadata. */
+export function isSafePublicImageUrl(urlStr) {
   if (!urlStr || typeof urlStr !== 'string') return false;
   try {
     const parsed = new URL(urlStr);
-    if (parsed.protocol !== 'https:') return false;
-
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return false;
     const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '169.254.169.254' ||
-      host === '::1' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^10\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      !host.includes('.')
-    ) {
-      return false;
-    }
-
-    return true;
+    if (!/^[a-z0-9.-]+$/.test(host) || /^\d+(?:\.\d+)*$/.test(host) || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return false;
+    return DEFAULT_OG_IMAGE_HOSTS.has(host);
   } catch {
     return false;
   }
@@ -118,11 +100,6 @@ export default {
       // If not a tenant subdomain or not the root HTML page, return response directly
       if (!tenantSlug || !isHtmlRequest) {
         const responseHeaders = new Headers(response.headers);
-        if (!responseHeaders.has("Access-Control-Allow-Origin")) {
-          responseHeaders.set("Access-Control-Allow-Origin", "*");
-          responseHeaders.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-        }
-
         return new Response(response.body, {
           status: response.status,
           statusText: response.statusText,
@@ -138,6 +115,7 @@ export default {
       try {
         const metaRes = await fetch(`https://${VERCEL_ORIGIN}/api/v1/portfolios/public/${tenantSlug}`, {
           headers: { "Host": VERCEL_ORIGIN },
+          redirect: "manual",
         });
         if (metaRes.ok) {
           const json = await metaRes.json();
@@ -149,15 +127,6 @@ export default {
           ogDesc = hero.tagline || hero.bio || schema.meta?.description || ogDesc;
           if (hero.avatar && typeof hero.avatar === "string" && isSafePublicImageUrl(hero.avatar)) {
             ogImage = hero.avatar;
-            // Resolve 301/302 redirects safely (SSRF protected)
-            try {
-              const imgCheck = await fetch(ogImage, { method: "HEAD", redirect: "follow" });
-              if (imgCheck.ok && imgCheck.url && isSafePublicImageUrl(imgCheck.url)) {
-                ogImage = imgCheck.url;
-              }
-            } catch (imgErr) {
-              // Keep original if check fails
-            }
           }
         }
       } catch (metaErr) {
@@ -204,9 +173,6 @@ export default {
         });
 
       const responseHeaders = new Headers(response.headers);
-      responseHeaders.set("Access-Control-Allow-Origin", "*");
-      responseHeaders.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-
       return rewriter.transform(
         new Response(response.body, {
           status: response.status,
@@ -215,7 +181,7 @@ export default {
         })
       );
     } catch (err) {
-      return new Response(`Cloudflare Gateway Error: ${err.message}`, { status: 502 });
+      return new Response('Cloudflare Gateway Error', { status: 502 });
     }
   },
 };

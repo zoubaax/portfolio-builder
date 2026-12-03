@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Download, Eye } from 'lucide-react';
+import { Download, Eye } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 
@@ -76,11 +76,9 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
           />
         )}
 
-        {/* 3 Call-To-Action Buttons (Matching Aditya's original 3 CTAs) */}
-        <div className="flex flex-wrap items-center justify-center gap-3.5 pt-4">
-          {/* 1. View My Work */}
-          <a
-            href="#projects"
+        {((primaryCta?.text && primaryCta?.link) || (secondaryCta?.text && secondaryCta?.link)) && <div className="flex flex-wrap items-center justify-center gap-3.5 pt-4">
+          {primaryCta?.text && primaryCta?.link && <a
+            href={primaryCta.link}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold tracking-wide transition-all duration-300 shadow-lg hover:scale-105 active:scale-95"
             style={{
               backgroundColor: 'var(--theme-accent)',
@@ -90,15 +88,14 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
           >
             <Eye className="w-4 h-4" />
             <EditableText
-              value={primaryCta?.text || "View My Work"}
+              value={primaryCta.text}
               onSave={(val) => updateSectionField(sectionId, 'primaryCta.text', val)}
               singleLine
             />
-          </a>
+          </a>}
 
-          {/* 2. Download CV */}
-          <a
-            href={secondaryCta?.link || "#contact"}
+          {secondaryCta?.text && secondaryCta?.link && <a
+            href={secondaryCta.link}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold tracking-wide border transition-all duration-300 hover:bg-white/5 hover:scale-105 active:scale-95"
             style={{
               borderColor: 'var(--theme-border)',
@@ -108,26 +105,12 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
           >
             <Download className="w-4 h-4" />
             <EditableText
-              value={secondaryCta?.text || "Contact"}
+              value={secondaryCta.text}
               onSave={(val) => updateSectionField(sectionId, 'secondaryCta.text', val)}
               singleLine
             />
-          </a>
-
-          {/* 3. Wanna connect? (Direct Calendar Booking) */}
-          <a
-            href="#contact"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold tracking-wide transition-all duration-300 text-white shadow-md hover:scale-105 active:scale-95"
-            style={{
-              backgroundColor: '#039be5',
-              borderColor: '#039be5',
-              boxShadow: '0 4px 15px rgba(3, 155, 229, 0.3)'
-            }}
-          >
-            <Calendar className="w-4 h-4" />
-            <span>Wanna connect?</span>
-          </a>
-        </div>
+          </a>}
+        </div>}
       </div>
 
       {/* Exact Mouse Scroll-Down Indicator */}

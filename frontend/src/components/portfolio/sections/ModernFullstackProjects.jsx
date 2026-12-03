@@ -3,7 +3,7 @@ import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 
 export const ModernFullstackProjects = ({ data = {}, sectionId }) => {
-  const { updateSectionField } = usePortfolio();
+  const { updateSectionField, isEditMode } = usePortfolio();
   const hasProjects = Array.isArray(data?.projects);
   const hasItems = Array.isArray(data?.items);
   const keyPath = hasProjects ? 'projects' : 'items';
@@ -11,10 +11,12 @@ export const ModernFullstackProjects = ({ data = {}, sectionId }) => {
     ? data.projects 
     : (hasItems ? data.items : []);
 
+  if (items.length === 0 && !isEditMode) return null;
+
   return (
     <section id={sectionId} className='modern-fullstack-projects py-16 px-6 max-w-5xl mx-auto space-y-8'>
       <h2 className='text-3xl md:text-4xl font-bold tracking-tight'>
-        <EditableText value={data?.heading || 'Featured Projects'} onSave={(val) => updateSectionField(sectionId, 'heading', val)} />
+        <EditableText value={data?.heading || ''} onSave={(val) => updateSectionField(sectionId, 'heading', val)} />
       </h2>
 
       <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
@@ -38,10 +40,10 @@ export const ModernFullstackProjects = ({ data = {}, sectionId }) => {
                 ))}
               </div>
 
-              {item.demoUrl && (
+              {(item.demoUrl || item.link) && (
                 <div>
-                  <a href={item.demoUrl} className='inline-flex items-center text-sm font-semibold text-pink-400 hover:text-pink-300 transition-colors'>
-                    View Project &rarr;
+                  <a href={item.demoUrl || item.link} className='inline-flex items-center text-sm font-semibold text-pink-400 hover:text-pink-300 transition-colors'>
+                    {item.demoUrl || item.link} &rarr;
                   </a>
                 </div>
               )}

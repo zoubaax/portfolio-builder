@@ -14,7 +14,7 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
   const { updateSectionField, isEditMode, isMobileViewport, setViewMode } = usePortfolio();
   const [activeImageModalIdx, setActiveImageModalIdx] = useState(null);
 
-      if (variant === 'midnight-code') {
+  if (variant === 'midnight-code') {
     return <MidnightCodeProjects data={data} sectionId={sectionId} />;
   }
 
@@ -33,6 +33,8 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
   const projects = (Array.isArray(data?.projects))
     ? data.projects
     : (Array.isArray(data?.items) ? data.items : []);
+
+  if (projects.length === 0 && !isEditMode) return null;
 
   const activeVariant = ['bento-grid', 'card-grid', 'minimal-list'].includes(variant)
     ? variant
@@ -60,7 +62,7 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
           )}
           <EditableText
             as="h2"
-            value={heading || 'Featured Projects'}
+            value={heading || ''}
             onSave={(val) => updateSectionField(sectionId, 'heading', val)}
             singleLine
             className="text-3xl sm:text-4xl font-extrabold tracking-tight block"
@@ -68,7 +70,7 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
           />
         </div>
         <p className="text-sm font-medium" style={{ color: 'var(--theme-text-secondary)' }}>
-          {projects.length > 0 ? `Showing ${projects.length} curated works` : '0 projet sélectionné'}
+          {projects.length > 0 ? `${projects.length} projects` : '0 projects'}
         </p>
       </div>
 
@@ -106,10 +108,10 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
             className="text-xs sm:text-sm max-w-md mx-auto mb-6 leading-relaxed"
             style={{ color: 'var(--theme-text-secondary)' }}
           >
-            Connectez votre compte GitHub pour importer vos vrais dépôts, générer des maquettes 3D avec l'IA et personnaliser cette section selon vos envies.
+            Add projects to show them here.
           </p>
 
-          {setViewMode && (
+          {isEditMode && setViewMode && (
             <button
               onClick={() => setViewMode('projects')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-all transform hover:scale-105 active:scale-95 shadow-lg cursor-pointer"

@@ -6,6 +6,7 @@ import { AboutSection } from './AboutSection';
 import { ProjectsSection } from './ProjectsSection';
 import { SkillsSection } from './SkillsSection';
 import { ExperienceSection } from './ExperienceSection';
+import { ContactSection } from './ContactSection';
 import { createEmptySection } from '../../../utils/portfolioDefaults';
 
 vi.mock('../../../context/PortfolioContext', () => ({ usePortfolio: () => ({
@@ -21,7 +22,7 @@ describe('live template content integrity', () => {
   it.each(variants)('never fills empty fields with a sample résumé in %s', variant => {
     const { container } = render(<>{Object.entries(components).map(([type, Component]) =>
       <Component key={type} sectionId={`sec-${type}`} variant={variant} data={createEmptySection(type).data} />)}</>);
-    expect(container.textContent).not.toMatch(/Tech Corp|Lead Engineer|Full.Stack Engineer|AI Developer Assistant|Cloud Platform Dashboard|Project Alpha|5\+|30\+|99\.9|MSc|BSc|University of Technology|React|TypeScript|Kubernetes|FULL.STACK|DEVOPS|OPEN TO WORK|AVAILABLE WORLDWIDE|100% Delivery|Specialized expertise/);
+    expect(container.textContent).not.toMatch(/Tech Corp|Lead Engineer|Full.Stack Engineer|AI Developer Assistant|Cloud Platform Dashboard|Project Alpha|5\+|30\+|99\.9|MSc|BSc|University of Technology|React|TypeScript|Kubernetes|FULL.STACK|DEVOPS|OPEN TO WORK|AVAILABLE WORLDWIDE|100% Delivery|Specialized expertise|Wanna connect|View My Work|MY RESUME|Architected resilient/);
     expect(container.innerHTML).not.toMatch(/unsplash|viewer-avatar/);
   });
 
@@ -50,6 +51,24 @@ describe('live template content integrity', () => {
   it('does not replace a user-selected photo with the signed-in viewer avatar', () => {
     const { container } = render(<HeroSection sectionId="h" data={{ name: 'Owner', avatar: 'https://images.unsplash.com/explicitly-selected' }} />);
     expect(container.querySelector('img')).toHaveAttribute('src', 'https://images.unsplash.com/explicitly-selected');
+  });
+
+  it('shows only a supplied call to action in the DevOps hero', () => {
+    const { container } = render(<HeroSection sectionId="h" variant="devops-architect" data={{ name: 'Amina', primaryCta: { text: 'Mes illustrations', link: 'https://example.test/art' } }} />);
+    expect(container.textContent).toContain('Mes illustrations');
+    expect(container.textContent).not.toMatch(/View My Work|Wanna connect|Download CV/);
+    expect(container.querySelector('a[href="https://example.test/art"]')).toBeTruthy();
+  });
+
+  it.each(variants)('does not add English headings when %s content has no supplied heading', variant => {
+    const { container } = render(<>
+      <AboutSection sectionId="a" variant={variant} data={{ heading: '', bio: ['Je peins des affiches.'] }} />
+      <SkillsSection sectionId="s" variant={variant} data={{ heading: '', categories: [{ name: '', skills: ['Céramique'] }] }} />
+      <ExperienceSection sectionId="e" variant={variant} data={{ heading: '', items: [{ role: 'Bénévole', company: 'Bibliothèque' }] }} />
+      <ContactSection sectionId="c" data={{ heading: '', email: 'maria@example.test', buttonText: '' }} />
+    </>);
+    expect(container.textContent).toContain('Céramique');
+    expect(container.textContent).not.toMatch(/About Me|Skills & Technologies|Skills & Capabilities|Technical Stack|Experience & Track Record|Work Experience|Get In Touch|WHAT I DO|MY RESUME|Competencies/);
   });
 
   it('can switch presentation variants without changing hook order', () => {

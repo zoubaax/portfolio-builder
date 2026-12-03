@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { builderContext } from '../../../shared/portfolioSecurity';
-import { requestBuilderEdit } from '../services/builderService';
+import { requestBuilderEdit, requestBuilderGenerate } from '../services/builderService';
 
-export function useBuilderChat({ portfolio, getAuthHeaders, pushState, persistSession, chatMessagesRef, setChatMessages,
+export function useBuilderChat({ portfolio, isFreshSession, getAuthHeaders, pushState, persistSession, chatMessagesRef, setChatMessages,
   setIsGenerating, setCurrentPrompt, setStreamingCode, setActiveTasks, setActiveTab, setHasGeneratedFirstPortfolio }) {
   const running = useRef(false);
   const currentPortfolio = useRef(portfolio);
@@ -23,8 +23,10 @@ export function useBuilderChat({ portfolio, getAuthHeaders, pushState, persistSe
     setActiveTab('chat'); setIsGenerating(true); setCurrentPrompt(prompt); setStreamingCode('');
     setActiveTasks([{ id: 'generation', label: 'Processing your request', active: true, done: false }]);
     try {
-      const updated = await requestBuilderEdit({ portfolio, prompt, sectionId: options.sectionId, getAuthHeaders,
-        onChunk: chunk => setStreamingCode(previous => previous + chunk) });
+      const updated = isFreshSession && !options.sectionId
+        ? await requestBuilderGenerate({ description: prompt, getAuthHeaders })
+        : await requestBuilderEdit({ portfolio, prompt, sectionId: options.sectionId, getAuthHeaders,
+          onChunk: chunk => setStreamingCode(previous => previous + chunk) });
       if (currentPortfolio.current !== portfolio) throw new Error('The portfolio changed while generation was running. Please retry on the current version.');
       const changed = JSON.stringify(builderContext(updated)) !== JSON.stringify(builderContext(portfolio));
       if (!changed) { show(finish('No changes were returned. Please clarify the edit you want.')); return; }
@@ -40,6 +42,6 @@ export function useBuilderChat({ portfolio, getAuthHeaders, pushState, persistSe
     } finally {
       running.current = false; setActiveTasks(null); setIsGenerating(false);
     }
-  }, [portfolio, getAuthHeaders, pushState, persistSession, chatMessagesRef, setChatMessages, setIsGenerating,
+  }, [portfolio, isFreshSession, getAuthHeaders, pushState, persistSession, chatMessagesRef, setChatMessages, setIsGenerating,
     setCurrentPrompt, setStreamingCode, setActiveTasks, setActiveTab, setHasGeneratedFirstPortfolio]);
 }

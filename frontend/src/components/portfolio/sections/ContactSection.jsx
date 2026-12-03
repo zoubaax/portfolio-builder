@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Mail, Copy, Check, Send, MapPin } from 'lucide-react';
+import { Copy, Check, Send, MapPin } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
+import { safePortfolioHref } from '../../../utils/portfolioSections';
 
-export const ContactSection = ({ data, variant = 'minimal-card', sectionId }) => {
+export const ContactSection = ({ data, sectionId }) => {
   const { updateSectionField, isMobileViewport } = usePortfolio();
-  const { heading, subheading, text, email, location, buttonText } = data || {};
+  const { heading, subheading, text, email, location, buttonText, socials } = data || {};
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -39,7 +40,7 @@ export const ContactSection = ({ data, variant = 'minimal-card', sectionId }) =>
 
         <EditableText
           as="h2"
-          value={heading || 'Get In Touch'}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className={`${isMobileViewport ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl md:text-5xl'} font-extrabold tracking-tight mb-4 block`}
@@ -63,7 +64,7 @@ export const ContactSection = ({ data, variant = 'minimal-card', sectionId }) =>
                  color: '#ffffff'
                }}>
               <Send className="w-4 h-4" />
-              <span>{buttonText || 'Send Message'}</span>
+              <span>{buttonText || email}</span>
             </a>
 
             <button type="button" onClick={handleCopy}
@@ -88,6 +89,14 @@ export const ContactSection = ({ data, variant = 'minimal-card', sectionId }) =>
               onSave={(val) => updateSectionField(sectionId, 'location', val)}
               singleLine
             />
+          </div>
+        )}
+        {Array.isArray(socials) && socials.length > 0 && (
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {socials.map((social, index) => {
+              const href = safePortfolioHref(social?.url || social?.link);
+              return href && <a key={index} href={href} className="text-sm underline" target="_blank" rel="noopener noreferrer">{social.platform || social.name || href}</a>;
+            })}
           </div>
         )}
       </div>

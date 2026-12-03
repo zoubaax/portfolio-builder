@@ -17,6 +17,8 @@ export const AdityaDevOpsProjects = ({ data, sectionId }) => {
     : (Array.isArray(data?.items) ? data.items : []);
   const [activeImageModalIdx, setActiveImageModalIdx] = useState(null);
 
+  if (projects.length === 0 && !isEditMode) return null;
+
   const handleProjectUpdate = (projIndex, field, newVal) => {
     const updatedProjects = [...projects];
     updatedProjects[projIndex] = { ...updatedProjects[projIndex], [field]: newVal };
@@ -29,14 +31,14 @@ export const AdityaDevOpsProjects = ({ data, sectionId }) => {
       <div className="text-center max-w-2xl mx-auto mb-14">
         <EditableText
           as="span"
-          value={subheading || "ACHIEVEMENTS"}
+          value={subheading || ''}
           onSave={(val) => updateSectionField(sectionId, 'subheading', val)}
           singleLine
           className="text-xs uppercase tracking-widest font-mono font-semibold block mb-2 text-sky-400"
         />
         <EditableText
           as="h2"
-          value={heading || "My Projects"}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white"
@@ -101,27 +103,20 @@ export const AdityaDevOpsProjects = ({ data, sectionId }) => {
                 {/* Description Body */}
                 <div className="flex-1 p-5 flex flex-col justify-between space-y-4">
                   <div className="text-slate-300 text-sm leading-relaxed font-light line-clamp-3">
-                    <EditableText
-                      value={project.description || "Architected resilient distributed pipeline with automated observability and infrastructure as code."}
-                      onSave={(val) => handleProjectUpdate(idx, 'description', val)}
-                    />
+                    <EditableText value={project.description || ''} onSave={(val) => handleProjectUpdate(idx, 'description', val)} />
                   </div>
 
                   {/* Categorized Tech Stack Tags */}
-                  <div className="pt-3 border-t border-white/5 flex flex-wrap gap-1.5">
-                    {tags.length > 0 ? (
-                      tags.map((tag, tIdx) => (
+                  {tags.length > 0 && <div className="pt-3 border-t border-white/5 flex flex-wrap gap-1.5">
+                    {tags.map((tag, tIdx) => (
                         <span 
                           key={tIdx}
                           className="px-2 py-0.5 rounded-md text-[11px] font-mono font-medium text-sky-400 bg-sky-500/10 border border-sky-400/20"
                         >
                           {tag}
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-[11px] font-mono text-slate-500">Python, Docker, Kubernetes, Terraform</span>
-                    )}
-                  </div>
+                      ))}
+                  </div>}
 
                   {/* Links (Live URL / GitHub) */}
                   <div className="flex items-center gap-3 pt-2">

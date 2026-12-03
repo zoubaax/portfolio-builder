@@ -8,7 +8,7 @@ import { usePortfolio } from '../../../context/PortfolioContext';
 import { AdityaDevOpsAbout } from './AdityaDevOpsAbout';
 
 export const AboutSection = ({ data, variant = 'bento', sectionId }) => {
-  const { updateSectionField, updateSection, isMobileViewport } = usePortfolio();
+  const { updateSectionField, isMobileViewport } = usePortfolio();
 
       if (variant === 'midnight-code') {
     return <MidnightCodeAbout data={data} sectionId={sectionId} />;
@@ -58,7 +58,7 @@ export const AboutSection = ({ data, variant = 'bento', sectionId }) => {
         )}
         <EditableText
           as="h2"
-          value={heading || 'About Me'}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className={`${isMobileViewport ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'} font-extrabold tracking-tight block`}

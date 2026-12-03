@@ -9,7 +9,7 @@ export const GalacticNoirAbout = ({ data = {}, sectionId }) => {
   return (
     <section id={sectionId} className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 px-6'} max-w-4xl mx-auto`}>
       <h2 className="text-3xl font-bold mb-8" style={{ color: 'var(--theme-text-primary)' }}>
-        <EditableText value={data.heading || 'About'} onSave={value => updateSectionField(sectionId, 'heading', value)} />
+        <EditableText value={data.heading || ''} onSave={value => updateSectionField(sectionId, 'heading', value)} />
       </h2>
       <div className="grid gap-5 md:grid-cols-2">
         {data.location && <div className="rounded-2xl border p-6" style={{ borderColor: 'var(--theme-border)', background: 'var(--theme-surface)' }}>

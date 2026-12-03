@@ -477,6 +477,14 @@ flowchart LR
 - [x] **AI Auth & Denial of Wallet Fix (`aiRoutes.ts` & `aiService.ts`)**: Added `requireAuth` and Zod validation to studio endpoints; added public chatbot rate limiting (15 req/min) and enforced an economical default model allowlist.
 - [x] **OAuth 2.0 CSRF Defense (`githubRoutes.ts` & `crypto.ts`)**: Added cryptographically signed HMAC state generation and expiration verification.
 - [x] **Admin Timing Attack & Secret Leak Fix (`adminAuth.ts`)**: Switched to `crypto.timingSafeEqual` and restricted admin authentication exclusively to HTTP headers.
-- [x] **SSRF Defense (`cloudflare/worker.js`)**: Added `isSafePublicImageUrl` to reject private IP ranges, localhost, and cloud metadata targets before fetching avatars.
-- [x] **Database Token Encryption (`crypto.ts`)**: Added AES-256-GCM encryption for stored GitHub access tokens with backward-compatible decryption.
+- [x] **SSRF Defense (`cloudflare/worker.js`)**: Restricts Open Graph avatars to approved HTTPS image hosts and does not fetch user-supplied avatar URLs.
+- [x] **Database Token Encryption (`crypto.ts`)**: Added AES-256-GCM encryption for stored GitHub access tokens; legacy plaintext tokens are rejected and must be reconnected.
 - [ ] **External Secret Rotation (Manual User Step)**: Revoke and regenerate the GitHub OAuth App Client Secret in GitHub Developer Settings, and rotate `ADMIN_SECRET_KEY` in production environment variables.
+
+### P2 Re-verification — December 2026
+
+- The Worker no longer requests user-supplied avatar URLs. Open Graph avatars are restricted to approved HTTPS hosts. Unknown hosts use the site icon.
+- The Worker no longer adds wildcard CORS headers to origin responses. The backend remains responsible for its allowlist.
+- Admin keys are compared as fixed-size SHA-256 digests with `timingSafeEqual`; query-string keys remain rejected.
+- Signed GitHub OAuth state is bound to a browser nonce and consumed once from the database. The local tests verify the callback rejects another browser and replayed state.
+- This is source-code verification. The external secret rotation above remains a separate manual action.

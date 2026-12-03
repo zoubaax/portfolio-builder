@@ -1,8 +1,6 @@
 import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { ImagePickerModal } from '../../common/ImagePickerModal';
-import { SocialLinksModal } from '../../common/SocialLinksModal';
 
 export const GalacticNoirSkills = ({ data = {}, sectionId }) => {
   const { isMobileViewport } = usePortfolio();
@@ -21,7 +19,7 @@ export const GalacticNoirSkills = ({ data = {}, sectionId }) => {
             Skills · Workflow · Identity
           </p>
           <h2 style={{ fontFamily: "Comfortaa, cursive", fontWeight: "700", color: "var(--text-primary)", fontSize: isMobileViewport ? "clamp(1.75rem, 6vw, 2.25rem)" : "clamp(2rem, 5vw, 3rem)" }}>
-            <EditableText value={data?.heading || 'Stack & Skills'} as="h2" />
+            <EditableText value={data?.heading || ''} as="h2" />
           </h2>
         </div>
 

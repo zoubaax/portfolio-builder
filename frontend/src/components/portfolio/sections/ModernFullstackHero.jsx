@@ -39,10 +39,10 @@ export const ModernFullstackHero = ({ data = {}, sectionId }) => {
         <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto">
           <EditableText value={data?.tagline || ''} onSave={(val) => updateSectionField(sectionId, 'tagline', val)} />
         </p>
-        {data?.primaryCta && (
+        {data?.primaryCta?.text && (data.primaryCta.link || data.primaryCta.url) && (
           <div className="pt-4">
-            <a href={data.primaryCta.url || '#'} className="modern-fullstack-glow inline-block px-6 py-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-semibold transition-all shadow-lg">
-              {data.primaryCta.text || 'Explore Work'}
+            <a href={data.primaryCta.link || data.primaryCta.url} className="modern-fullstack-glow inline-block px-6 py-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-semibold transition-all shadow-lg">
+              {data.primaryCta.text}
             </a>
           </div>
         )}

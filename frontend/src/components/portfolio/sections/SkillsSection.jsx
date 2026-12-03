@@ -39,7 +39,7 @@ export const SkillsSection = ({ data, variant = 'category-cards', sectionId }) =
           )}
           <h2 className={`${isMobileViewport ? 'text-2xl sm:text-3xl' : 'text-3xl sm:text-4xl'} font-extrabold tracking-tight`}
               style={{ fontFamily: 'var(--theme-heading-font)', color: 'var(--theme-text-primary)' }}>
-            {heading || 'Skills & Technologies'}
+            {heading || ''}
           </h2>
         </div>
 
@@ -84,7 +84,7 @@ export const SkillsSection = ({ data, variant = 'category-cards', sectionId }) =
 
                 <h3 className="text-lg font-bold mb-4"
                     style={{ color: 'var(--theme-text-primary)', fontFamily: 'var(--theme-heading-font)' }}>
-                  {cat.name || cat.label || 'Competencies'}
+                  {cat.name || cat.label || ''}
                 </h3>
               </div>
 

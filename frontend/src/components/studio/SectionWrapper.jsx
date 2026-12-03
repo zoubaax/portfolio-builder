@@ -7,7 +7,6 @@ import {
   RiDeleteBin6Line,
   RiFileCopyLine,
   RiAddCircleLine,
-  RiSendPlaneFill,
   RiCloseLine
 } from 'react-icons/ri';
 
@@ -31,7 +30,7 @@ export const SectionWrapper = ({ section, index, isFirst, isLast, children }) =>
   const isLight = studioTheme === 'light';
 
   if (!isEditMode) {
-    return <>{children}</>;
+    return <div id={section.id}>{children}</div>;
   }
 
   const handleAiSubmit = (e) => {
@@ -56,7 +55,7 @@ export const SectionWrapper = ({ section, index, isFirst, isLast, children }) =>
   const variants = getVariants();
 
   return (
-    <div className="relative group/section transition-all my-3">
+    <div id={section.id} className="relative group/section transition-all my-3">
       {/* Elementor Floating Handle Bar */}
       <div
         className={`opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 transition-opacity duration-200 absolute -top-5 left-2 sm:left-6 max-w-[95%] overflow-x-auto z-40 flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs select-none backdrop-blur-md shadow-lg border font-sans ${

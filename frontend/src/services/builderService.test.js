@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { requestBuilderEdit } from './builderService';
+import { requestBuilderEdit, requestBuilderGenerate } from './builderService';
 import { createFreshPortfolio } from '../types/portfolio';
 
 function response(chunks) {
@@ -13,6 +13,18 @@ function response(chunks) {
 describe('builder transport', () => {
   beforeEach(() => vi.stubGlobal('fetch', vi.fn()));
   afterEach(() => vi.unstubAllGlobals());
+
+  it('sends only the exact first description to generation and rejects failed responses', async () => {
+    const generated = createFreshPortfolio('María de la Cruz');
+    fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, data: generated }) });
+    const description = 'María de la Cruz, illustration student. No job history.';
+    expect(await requestBuilderGenerate({ description, getAuthHeaders: async () => ({ Authorization: 'Bearer session' }) })).toEqual(generated);
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toContain('/api/v1/ai/generate');
+    expect(JSON.parse(options.body)).toEqual({ description });
+    fetch.mockResolvedValueOnce({ ok: false, json: async () => ({ success: false, error: { message: 'Provider unavailable' } }) });
+    await expect(requestBuilderGenerate({ description, getAuthHeaders: async () => ({}) })).rejects.toThrow('Provider unavailable');
+  });
 
   it('preserves the exact prompt and image data, excludes credentials, and does not force a provider', async () => {
     const portfolio = createFreshPortfolio('李 小雨', `data:image/png;base64,${'a'.repeat(300)}`);

@@ -11,7 +11,7 @@ export const ModernFullstackAbout = ({ data = {}, sectionId }) => {
     <section id={sectionId} className='modern-fullstack-about py-16 px-6 max-w-5xl mx-auto space-y-8'>
       <div className="space-y-2">
         <h2 className='text-3xl md:text-4xl font-bold tracking-tight'>
-          <EditableText value={data?.heading || 'About Me'} onSave={(val) => updateSectionField(sectionId, 'heading', val)} />
+          <EditableText value={data?.heading || ''} onSave={(val) => updateSectionField(sectionId, 'heading', val)} />
         </h2>
         {data?.subheading && (
           <h3 className='text-sm uppercase tracking-widest text-pink-400 font-semibold'>

@@ -59,6 +59,19 @@ describe('Admin Auth Middleware', () => {
     expect(res.status).toHaveBeenCalledWith(401);
   });
 
+  it('rejects both a wrong-length key and an array-valued key header', () => {
+    const short = createMocks({ 'x-admin-key': 'x' });
+    adminAuthMiddleware(short.req, short.res, short.next);
+    expect(short.next).not.toHaveBeenCalled();
+    expect(short.res.status).toHaveBeenCalledWith(401);
+
+    const arrayHeader = createMocks();
+    arrayHeader.req.headers['x-admin-key'] = ['super_secure_admin_secret_test'];
+    expect(() => adminAuthMiddleware(arrayHeader.req, arrayHeader.res, arrayHeader.next)).not.toThrow();
+    expect(arrayHeader.next).not.toHaveBeenCalled();
+    expect(arrayHeader.res.status).toHaveBeenCalledWith(401);
+  });
+
   it('rejects access when ADMIN_SECRET_KEY is not configured', () => {
     delete process.env.ADMIN_SECRET_KEY;
     const { req, res, next } = createMocks({ 'x-admin-key': 'some_key' });

@@ -2,7 +2,7 @@ import { MidnightCodeExperience } from './MidnightCodeExperience';
 import { GalacticNoirExperience } from './GalacticNoirExperience';
 import { ModernFullstackExperience } from './ModernFullstackExperience';
 import React from 'react';
-import { Briefcase, Building2 } from 'lucide-react';
+import { Building2 } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 import { AdityaDevOpsExperience } from './AdityaDevOpsExperience';
@@ -48,7 +48,7 @@ export const ExperienceSection = ({ data, variant = 'timeline', sectionId }) => 
         )}
         <EditableText
           as="h2"
-          value={heading || 'Work Experience'}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className="text-3xl sm:text-4xl font-extrabold tracking-tight block"

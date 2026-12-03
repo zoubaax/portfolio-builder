@@ -7,11 +7,12 @@ import { usePortfolio } from '../../../context/PortfolioContext';
  * Exact replica of Aditya Seth's Education & Experience timeline layout
  */
 export const AdityaDevOpsExperience = ({ data, sectionId }) => {
-  const { updateSectionField, isMobileViewport } = usePortfolio();
-  const { heading, subheading, items = [] } = data || {};
+  const { updateSectionField, isMobileViewport, isEditMode } = usePortfolio();
+  const { heading, subheading } = data || {};
 
   const eduItems = Array.isArray(data?.education) ? data.education : [];
   const expItems = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.experience) ? data.experience : []);
+  if (eduItems.length === 0 && expItems.length === 0 && !isEditMode) return null;
 
   return (
     <section id="resume" className={`${isMobileViewport ? 'py-12 px-4' : 'py-20 px-6 md:px-12'} max-w-6xl mx-auto`}>
@@ -19,14 +20,14 @@ export const AdityaDevOpsExperience = ({ data, sectionId }) => {
       <div className="text-center max-w-2xl mx-auto mb-14">
         <EditableText
           as="span"
-          value={subheading || "MY RESUME"}
+          value={subheading || ''}
           onSave={(val) => updateSectionField(sectionId, 'subheading', val)}
           singleLine
           className="text-xs uppercase tracking-widest font-mono font-semibold block mb-2 text-sky-400"
         />
         <EditableText
           as="h2"
-          value={heading || "Education & Experience"}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white"
@@ -37,7 +38,7 @@ export const AdityaDevOpsExperience = ({ data, sectionId }) => {
       {/* 2-Column Split: Education on Left, Experience on Right */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Education Column */}
-        <div className="space-y-6">
+        {(eduItems.length > 0 || isEditMode) && <div className="space-y-6">
           <div className="flex items-center gap-2.5 pb-2 border-b border-white/5">
             <GraduationCap className="w-5 h-5 text-sky-400" />
             <h3 className="text-lg font-bold text-white tracking-tight">Education</h3>
@@ -84,10 +85,10 @@ export const AdityaDevOpsExperience = ({ data, sectionId }) => {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Experience Column */}
-        <div className="space-y-6">
+        {(expItems.length > 0 || isEditMode) && <div className="space-y-6">
           <div className="flex items-center gap-2.5 pb-2 border-b border-white/5">
             <Briefcase className="w-5 h-5 text-sky-400" />
             <h3 className="text-lg font-bold text-white tracking-tight">Experience</h3>
@@ -140,7 +141,7 @@ export const AdityaDevOpsExperience = ({ data, sectionId }) => {
               );
             })}
           </div>
-        </div>
+        </div>}
       </div>
     </section>
   );

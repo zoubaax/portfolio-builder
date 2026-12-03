@@ -1,20 +1,19 @@
 import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { ImagePickerModal } from '../../common/ImagePickerModal';
-import { SocialLinksModal } from '../../common/SocialLinksModal';
 
 export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
-  const { isMobileViewport } = usePortfolio();
+  const { isMobileViewport, isEditMode } = usePortfolio();
 
   const projectList = (Array.isArray(data?.projects))
     ? data.projects
     : (Array.isArray(data?.items) ? data.items : []);
+  if (projectList.length === 0 && !isEditMode) return null;
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6 md:px-12'} overflow-hidden max-w-full mb-16 scroll-mt-16 md:mb-24 lg:mb-36 lg:scroll-mt-24`} id={sectionId} aria-label="Selected projects">
       <div className="sticky top-0 z-20 -mx-6 mb-4 w-screen bg-slate-900/75 px-6 py-5 backdrop-blur md:-mx-12 md:px-12 lg:sr-only lg:relative lg:top-auto lg:mx-auto lg:w-full lg:px-0 lg:py-0 lg:opacity-0">
         <h2 className="break-words max-w-full text-sm font-bold uppercase tracking-widest text-slate-200 lg:sr-only">
-          <EditableText value={data?.heading || 'Projects'} as="h2" />
+          <EditableText value={data?.heading || ''} as="h2" />
         </h2>
       </div>
       <div>
@@ -30,7 +29,7 @@ export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
                   <div className="z-10 sm:order-2 sm:col-span-6">
                     <h3 className="break-words max-w-full text-base font-medium text-slate-200">
                       <a href={projectLink} target="_blank" rel="noreferrer" className="inline-flex items-baseline font-medium leading-tight text-slate-200 hover:text-teal-300 group/link text-base">
-                        <EditableText value={project?.title || project?.name || 'Project Title'} as="span" />
+                        <EditableText value={project?.title || project?.name || ''} as="span" />
                         <span className="inline-flex items-center ml-1 text-xs">✦</span>
                       </a>
                     </h3>
@@ -62,20 +61,20 @@ export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
             );
           })}
         </ul>
-        <div className="mt-12">
+        {data?.githubUrl && <div className="mt-12">
           <a
             className="inline-flex items-center font-semibold leading-tight text-teal-300 hover:text-teal-200 group text-sm"
             aria-label="View Project Repositories"
-            href={data?.githubUrl || '#projects'}
+            href={data.githubUrl}
             target="_blank"
             rel="noreferrer"
           >
             <span>
-              <span className="pb-px transition motion-reduce:transition-none">View All Repositories</span>
+              <span className="pb-px transition motion-reduce:transition-none">{data.githubUrl}</span>
               <span className="whitespace-nowrap ml-1"><span className="inline-flex items-center">✦</span></span>
             </span>
           </a>
-        </div>
+        </div>}
       </div>
     </section>
   );

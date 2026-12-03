@@ -40,11 +40,45 @@ describe('P1 studio integration', () => {
     const before = result.current.portfolio;
     const history = result.current.history;
     await act(async () => { await result.current.sendChatMessage('I am a design student named 李 小雨. No work experience.'); });
-    const request = fetch.mock.calls.find(([url]) => url.includes('/ai/stream-chat'));
-    expect(JSON.parse(request[1].body).prompt).toBe('I am a design student named 李 小雨. No work experience.');
+    const request = fetch.mock.calls.find(([url]) => url.includes('/ai/generate'));
+    expect(JSON.parse(request[1].body).description).toBe('I am a design student named 李 小雨. No work experience.');
+    expect(fetch.mock.calls.some(([url]) => url.includes('/ai/stream-chat'))).toBe(false);
     expect(result.current.portfolio).toBe(before);
     expect(result.current.history).toBe(history);
     expect(result.current.chatMessages.at(-1).text).toContain('was not changed');
     expect(fetch.mock.calls.some(([url]) => url.includes('suggest-palettes'))).toBe(false);
+  });
+
+  it('edits a manually changed draft instead of replacing it with initial generation', async () => {
+    const { result } = setup();
+    act(() => result.current.updateSectionField('sec-hero', 'title', 'Student illustrator'));
+    await act(async () => { await result.current.sendChatMessage('Make the background ivory'); });
+    expect(fetch.mock.calls.some(([url]) => url.includes('/ai/stream-chat'))).toBe(true);
+    expect(fetch.mock.calls.some(([url]) => url.includes('/ai/generate'))).toBe(false);
+  });
+
+  it('keeps an untouched new draft eligible for initial generation after reload', async () => {
+    const first = setup();
+    first.unmount();
+    expect(localStorage.getItem('portfolify_draft_portfolio')).toBeTruthy();
+    const { result } = setup();
+    await act(async () => { await result.current.sendChatMessage('A portfolio for a ceramic artist'); });
+    expect(fetch.mock.calls.some(([url]) => url.includes('/ai/generate'))).toBe(true);
+  });
+
+  it('loads the server version even when a cached draft has the same portfolio ID', async () => {
+    const first = setup();
+    first.unmount();
+    localStorage.setItem('portfolify_active_portfolio_id', 'portfolio-123');
+    fetch.mockImplementation(async (url) => ({
+      ok: true,
+      json: async () => url.endsWith('/api/v1/portfolios/portfolio-123')
+        ? { success: true, data: { id: 'portfolio-123', schemaData: { ...JSON.parse(localStorage.getItem('portfolify_draft_portfolio')), meta: { title: 'Server title' } } } }
+        : { success: true, data: [] },
+    }));
+    const { result } = setup();
+    await act(async () => { await result.current.loadPortfolioSession('portfolio-123'); });
+    expect(fetch.mock.calls.some(([url]) => url.endsWith('/api/v1/portfolios/portfolio-123'))).toBe(true);
+    expect(result.current.portfolio.meta.title).toBe('Server title');
   });
 });

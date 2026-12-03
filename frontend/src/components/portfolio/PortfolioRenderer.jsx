@@ -6,12 +6,13 @@ import { SkillsSection } from './sections/SkillsSection';
 import { ExperienceSection } from './sections/ExperienceSection';
 import { ContactSection } from './sections/ContactSection';
 import { SectionWrapper } from '../studio/SectionWrapper';
-import { ExternalLink, Sparkles, Menu, X, ArrowUpRight } from 'lucide-react';
+import { Sparkles, Menu, X, ArrowUpRight } from 'lucide-react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { PortfolioChatWidget } from './PortfolioChatWidget';
+import { hasPublicSectionContent } from '../../utils/portfolioSections';
 
 export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
-  const { isMobileViewport, portfolioId } = usePortfolio();
+  const { isMobileViewport, portfolioId, isEditMode } = usePortfolio();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const { theme, sections = [], meta } = portfolio || {};
@@ -39,6 +40,7 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
 
   const heroSection = sections.find(s => s.type === 'hero');
   const heroName = heroSection?.data?.name || meta?.title?.split('—')[0]?.trim() || 'Portfolio';
+  const visibleSections = sections.filter(section => section.visible !== false && (isEditMode || hasPublicSectionContent(section)));
 
   return (
     <div className={`w-full min-h-full flex-1 flex flex-col relative transition-colors duration-300 selection:bg-(--theme-accent) selection:text-white theme-${portfolio.template || theme?.id || 'default'}`}
@@ -68,22 +70,14 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
             <div className="hidden md:flex items-center gap-6">
               <nav className="flex items-center gap-6 text-sm font-medium"
                    style={{ color: 'var(--theme-text-secondary)' }}>
-                {sections.filter(s => s.visible !== false && s.type !== 'hero').map(s => (
-                  <a key={s.id} href={`#${s.type}`}
+                {visibleSections.filter(s => s.type !== 'hero' && s.data?.heading).map(s => (
+                  <a key={s.id} href={`#${s.id}`}
                      className="capitalize hover:text-[var(--theme-text-primary)] transition-colors">
-                    {s.type}
+                    {s.data.heading}
                   </a>
                 ))}
               </nav>
 
-              <a href="#contact"
-                 className="px-4 py-2 rounded-xl text-xs font-semibold transition-all hover:opacity-90 active:scale-95"
-                 style={{
-                   backgroundColor: 'var(--theme-accent)',
-                   color: '#ffffff'
-                 }}>
-                Contact
-              </a>
             </div>
           )}
 
@@ -112,41 +106,27 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
             style={{ borderColor: 'var(--theme-border)' }}
           >
             <nav className="flex flex-col space-y-1">
-              {sections.filter(s => s.visible !== false && s.type !== 'hero').map(s => (
+              {visibleSections.filter(s => s.type !== 'hero' && s.data?.heading).map(s => (
                 <a
                   key={s.id}
-                  href={`#${s.type}`}
+                  href={`#${s.id}`}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="capitalize px-3 py-2 rounded-lg text-sm font-medium hover:bg-white/5 transition-colors flex items-center justify-between"
                   style={{ color: 'var(--theme-text-primary)' }}
                 >
-                  <span>{s.type}</span>
+                  <span>{s.data.heading}</span>
                   <ArrowUpRight className="w-4 h-4 opacity-50" />
                 </a>
               ))}
             </nav>
 
-            <div className="pt-2 border-t" style={{ borderColor: 'var(--theme-border)' }}>
-              <a
-                href="#contact"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full block text-center py-2.5 rounded-xl text-xs font-bold transition-all shadow-md active:scale-95"
-                style={{
-                  backgroundColor: 'var(--theme-accent)',
-                  color: '#ffffff',
-                }}
-              >
-                Me Contacter
-              </a>
-            </div>
           </div>
         )}
       </header>
 
       {/* Render Dynamic Portfolio Sections with SectionWrapper */}
       <main className="space-y-6 pb-24 flex-1">
-        {sections.map((section, idx) => {
-          if (section.visible === false) return null;
+        {visibleSections.map((section, idx) => {
 
           let content = null;
           switch (section.type) {
@@ -178,7 +158,7 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
               section={section}
               index={idx}
               isFirst={idx === 0}
-              isLast={idx === sections.length - 1}
+              isLast={idx === visibleSections.length - 1}
             >
               {content}
             </SectionWrapper>
@@ -193,7 +173,7 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
                 color: 'var(--theme-text-secondary)',
               }}>
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} {heroName}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {heroName}</p>
           <div className="flex items-center gap-1.5 opacity-70">
             <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--theme-accent)' }} />
             <span>Built with Portfolify Studio</span>

@@ -4,9 +4,10 @@ import { sendError } from '../utils/response.js';
 
 export const adminAuthMiddleware = (req: Request, res: Response, next: NextFunction) => {
   // Only accept admin credentials via HTTP headers (prevent proxy/log leakage of query params)
-  const authHeader = req.headers['authorization'];
-  const bearerKey = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const adminKey = (req.headers['x-admin-key'] as string) || bearerKey;
+  const authHeader = req.headers.authorization;
+  const bearerKey = typeof authHeader === 'string' && authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const explicitKey = req.headers['x-admin-key'];
+  const adminKey = typeof explicitKey === 'string' ? explicitKey : bearerKey;
   const configuredSecret = process.env.ADMIN_SECRET_KEY;
 
   if (!configuredSecret || !adminKey) {
@@ -18,11 +19,11 @@ export const adminAuthMiddleware = (req: Request, res: Response, next: NextFunct
     );
   }
 
-  // Constant-time comparison to prevent timing side-channel attacks
-  const keyBuffer = Buffer.from(adminKey.trim(), 'utf-8');
-  const secretBuffer = Buffer.from(configuredSecret.trim(), 'utf-8');
+  // Compare fixed-size digests so key length is not revealed before comparison.
+  const keyDigest = crypto.createHash('sha256').update(adminKey.trim()).digest();
+  const secretDigest = crypto.createHash('sha256').update(configuredSecret.trim()).digest();
 
-  if (keyBuffer.length !== secretBuffer.length || !crypto.timingSafeEqual(keyBuffer, secretBuffer)) {
+  if (!crypto.timingSafeEqual(keyDigest, secretDigest)) {
     return sendError(
       res,
       'UNAUTHORIZED_ADMIN',

@@ -48,7 +48,7 @@ export const AdityaDevOpsAbout = ({ data, sectionId }) => {
             )}
             <EditableText
               as="h2"
-              value={heading || "About Me"}
+              value={heading || ''}
               onSave={(val) => updateSectionField(sectionId, 'heading', val)}
               singleLine
               className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white"

@@ -2,6 +2,16 @@ import { builderContext, stripPortfolioSecrets } from '../../../shared/portfolio
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5050' : '');
 
+export async function requestBuilderGenerate({ description, getAuthHeaders }) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/ai/generate`, {
+    method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify({ description }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.success) throw new Error(result?.error?.message || 'The builder is unavailable. Please retry.');
+  if (!result.data?.meta || !result.data?.theme || !Array.isArray(result.data?.sections)) throw new Error('The builder returned an invalid portfolio.');
+  return builderContext(result.data);
+}
+
 export async function requestBuilderEdit({ portfolio, prompt, sectionId, getAuthHeaders, onChunk = () => {} }) {
   const response = await fetch(`${API_BASE_URL}/api/v1/ai/stream-chat`, {
     method: 'POST', headers: await getAuthHeaders(),

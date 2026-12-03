@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBuilderChat } from './useBuilderChat';
 import { createFreshPortfolio } from '../types/portfolio';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock('../services/builderService', () => ({ requestBuilderEdit: mocks.request }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), generate: vi.fn() }));
+vi.mock('../services/builderService', () => ({ requestBuilderEdit: mocks.request, requestBuilderGenerate: mocks.generate }));
 
 function setup() {
   const args = { portfolio: createFreshPortfolio('Ana María'), chatMessagesRef: { current: [] }, getAuthHeaders: vi.fn(),
@@ -27,6 +27,18 @@ describe('builder chat state transitions', () => {
     expect(args.portfolio).toEqual(before);
     expect(args.chatMessagesRef.current.at(-1)).toMatchObject({ isLoading: false, text: expect.stringContaining('was not changed') });
     expect(args.setIsGenerating).toHaveBeenLastCalledWith(false);
+  });
+
+  it('generates the first portfolio from the exact prompt without sending draft content', async () => {
+    const { result, args, rerender } = setup();
+    args.isFreshSession = true;
+    rerender();
+    const generated = createFreshPortfolio('María de la Cruz');
+    mocks.generate.mockResolvedValue(generated);
+    await act(async () => { await result.current('María de la Cruz, illustration student. No job history.'); });
+    expect(mocks.generate).toHaveBeenCalledWith({ description: 'María de la Cruz, illustration student. No job history.', getAuthHeaders: args.getAuthHeaders });
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(args.pushState).toHaveBeenCalledWith(generated);
   });
 
   it('applies the returned names and project removal without regex overrides or restoration', async () => {

@@ -1,8 +1,6 @@
 import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { ImagePickerModal } from '../../common/ImagePickerModal';
-import { SocialLinksModal } from '../../common/SocialLinksModal';
 
 export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
   const { isMobileViewport } = usePortfolio();
@@ -11,31 +9,29 @@ export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
     ? data.items
     : (Array.isArray(data?.experience) && data.experience.length > 0 ? data.experience : []);
 
+  if (expList.length === 0 && !data?.heading && !data?.title && !data?.tagline) return null;
+
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6'} overflow-hidden max-w-full`} id={sectionId}>
       <div className="w-full max-w-4xl mx-auto" style={{ opacity: "1", transform: "none" }}>
         <div className={`mb-8 sm:mb-10 ${isMobileViewport ? 'text-center' : ''}`}>
-          <p className="text-[var(--text-muted)] text-xs tracking-[0.35em] uppercase mb-2" style={{ fontFamily: "DM Sans, sans-serif" }}>
-            Education & Work
-          </p>
           <h2 style={{ fontFamily: "Comfortaa, cursive", fontWeight: "700", color: "var(--text-primary)", fontSize: isMobileViewport ? "clamp(1.75rem, 6vw, 2.25rem)" : "clamp(2rem, 5vw, 3rem)" }}>
-            <EditableText value={data?.heading || 'Experience'} as="h2" />
+            <EditableText value={data?.heading || ''} as="h2" />
           </h2>
         </div>
 
         <div className={`grid ${isMobileViewport ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} gap-6 w-full`}>
-          <div className="flex flex-col gap-5 w-full">
+          {(data?.title || data?.tagline) && <div className="flex flex-col gap-5 w-full">
             <div className="relative pl-5 border-l border-[var(--border)]">
               <div className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-[#00d9ff]" style={{ boxShadow: "0 0 8px rgba(0,217,255,0.5)" }} />
-              <span className="text-[#00d9ff]/60 text-xs tracking-widest" style={{ fontFamily: "DM Mono, monospace" }}>CAREER & IMPACT</span>
               <h3 className="text-[var(--text-primary)] font-semibold text-lg mt-1" style={{ fontFamily: "DM Sans, sans-serif" }}>
-                {data?.title || 'Engineering Journey'}
+                {data?.title || ''}
               </h3>
               <p className="text-[var(--text-secondary)] text-sm" style={{ fontFamily: "DM Sans, sans-serif" }}>
                 {data?.tagline || ''}
               </p>
             </div>
-          </div>
+          </div>}
 
           <div className="flex flex-col gap-4 w-full">
             {expList.map((exp, idx) => (
@@ -57,9 +53,7 @@ export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
                     <span className="inline-flex items-center text-xs">✦</span>
                   </div>
                 </div>
-                <p className="text-[#f59e0b]/90 text-sm font-semibold mb-3" style={{ fontFamily: "DM Sans, sans-serif" }}>
-                  {exp?.company || 'Company'}
-                </p>
+                {exp?.company && <p className="text-[#f59e0b]/90 text-sm font-semibold mb-3" style={{ fontFamily: "DM Sans, sans-serif" }}>{exp.company}</p>}
                 <p className="text-[var(--text-secondary)] text-sm leading-relaxed mb-4" style={{ fontFamily: "DM Sans, sans-serif" }}>
                   {exp?.description || ''}
                 </p>

@@ -114,6 +114,21 @@ export const PortfolioProvider = ({ children }) => {
   const [portfolio, setPortfolio] = useReducer((current, update) =>
     stripPortfolioSecrets(typeof update === 'function' ? update(current) : update), undefined, getInitialPortfolio);
   const [portfolioId, setPortfolioId] = useState(getInitialPortfolioId);
+  const [isFreshSession, setIsFreshSession] = useState(() => {
+    try {
+      if (localStorage.getItem('portfolify_active_portfolio_id')) return false;
+      const marker = localStorage.getItem('portfolify_draft_is_fresh');
+      return marker === 'true' || (marker === null && !localStorage.getItem('portfolify_draft_portfolio'));
+    }
+    catch { return true; }
+  });
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('portfolify_draft_is_fresh') === null) {
+        localStorage.setItem('portfolify_draft_is_fresh', String(isFreshSession));
+      }
+    } catch (e) {}
+  }, [isFreshSession]);
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
   const [isPublished, setIsPublished] = useState(false);
   const [versions, setVersions] = useState([]);
@@ -126,10 +141,12 @@ export const PortfolioProvider = ({ children }) => {
   const [chatMessages, setChatMessages] = useState([DEFAULT_WELCOME_MESSAGE]);
   const chatMessagesRef = useRef([DEFAULT_WELCOME_MESSAGE]);
   const portfolioIdRef = useRef(getInitialPortfolioId());
+  const loadedPortfolioIdRef = useRef(null);
   const activeLoadingIdRef = useRef(null);
   const isInitialMountRef = useRef(true);
   const autoSaveTimeoutRef = useRef(null);
   const lastSavedJsonRef = useRef('');
+  const pendingSaveRef = useRef(null);
 
 
   useEffect(() => {
@@ -202,7 +219,7 @@ export const PortfolioProvider = ({ children }) => {
   // Load a specific portfolio & chat session from Neon DB
   const loadPortfolioSession = useCallback(async (id) => {
     if (!id) return;
-    if (portfolioIdRef.current === id && portfolio?.sections?.length > 0) return;
+    if (loadedPortfolioIdRef.current === id) return;
     activeLoadingIdRef.current = id;
     try {
       const headers = await getAuthHeaders();
@@ -211,10 +228,13 @@ export const PortfolioProvider = ({ children }) => {
       if (activeLoadingIdRef.current !== id) return; // Cancelled if user switched or clicked + New
       if (data.success && data.data) {
         const item = data.data;
+        loadedPortfolioIdRef.current = item.id;
+        setIsFreshSession(false);
         setPortfolioId(item.id);
         portfolioIdRef.current = item.id;
         try {
           localStorage.setItem('portfolify_active_portfolio_id', item.id);
+          localStorage.setItem('portfolify_draft_is_fresh', 'false');
         } catch (e) {}
 
         if (item.schemaData) {
@@ -282,12 +302,15 @@ export const PortfolioProvider = ({ children }) => {
   // Start a fresh, clean chat session
   const createNewSession = useCallback(() => {
     activeLoadingIdRef.current = null;
+    loadedPortfolioIdRef.current = null;
     try {
       localStorage.removeItem('portfolify_draft_portfolio');
       localStorage.removeItem('portfolify_active_portfolio_id');
+      localStorage.setItem('portfolify_draft_is_fresh', 'true');
     } catch (e) {}
     navigate('/studio', { replace: true });
     setPortfolioId(null);
+    setIsFreshSession(true);
     portfolioIdRef.current = null;
     const fresh = createFreshPortfolio(user?.fullName || user?.firstName || '', user?.imageUrl || '');
     try {
@@ -352,7 +375,11 @@ export const PortfolioProvider = ({ children }) => {
   }, [portfolioId, getAuthHeaders]);
 
   // Auto-Persist Session (Persists schema & chatHistory seamlessly on AI generations)
-  const persistSession = useCallback(async (currentPortfolio, currentChat, promptNote) => {
+  const persistSession = useCallback((currentPortfolio, currentChat, promptNote) => {
+    const snapshot = JSON.stringify(stripPortfolioSecrets(currentPortfolio));
+    if (pendingSaveRef.current?.snapshot === snapshot) return pendingSaveRef.current.promise;
+    const prior = pendingSaveRef.current?.promise || Promise.resolve();
+    const save = async () => {
     try {
       const headers = await getAuthHeaders();
       const title = currentPortfolio.meta?.title || 'Portfolio';
@@ -402,17 +429,26 @@ export const PortfolioProvider = ({ children }) => {
           portfolioIdRef.current = newId;
           try {
             localStorage.setItem('portfolify_active_portfolio_id', newId);
+            localStorage.setItem('portfolify_draft_is_fresh', 'false');
           } catch (e) {}
           navigate(`/studio/${newId}`, { replace: true });
           fetchVersions(newId);
           fetchUserSessions();
         }
       }
+      lastSavedJsonRef.current = snapshot;
       return true;
     } catch (err) {
       setSaveStatus('error');
       return false;
     }
+    };
+    const promise = prior.catch(() => false).then(save);
+    pendingSaveRef.current = { snapshot, promise };
+    promise.then(() => {
+      if (pendingSaveRef.current?.promise === promise) pendingSaveRef.current = null;
+    });
+    return promise;
   }, [portfolioId, getAuthHeaders, fetchVersions, fetchUserSessions, navigate]);
 
   // Real Debounced Auto-Save & Instant LocalStorage Cache
@@ -449,6 +485,7 @@ export const PortfolioProvider = ({ children }) => {
 
     autoSaveTimeoutRef.current = setTimeout(async () => {
       try {
+        if (lastSavedJsonRef.current === currentJson) { setSaveStatus('saved'); return; }
         const saved = await persistSession(portfolio, chatMessagesRef.current, 'Auto-saved modification');
         if (!saved) { setSaveStatus('error'); return; }
         lastSavedJsonRef.current = currentJson;
@@ -522,6 +559,12 @@ export const PortfolioProvider = ({ children }) => {
       const result = await response.json();
       if (result.success && result.data) {
         setPortfolioId(result.data.id);
+        portfolioIdRef.current = result.data.id;
+        setIsFreshSession(false);
+        try {
+          localStorage.setItem('portfolify_active_portfolio_id', result.data.id);
+          localStorage.setItem('portfolify_draft_is_fresh', 'false');
+        } catch (e) {}
         setIsPublished(result.data.isPublished);
         setPortfolio((prev) => ({
           ...prev,
@@ -578,6 +621,8 @@ export const PortfolioProvider = ({ children }) => {
 
   // Push state to history
   const pushState = useCallback((newState) => {
+    setIsFreshSession(false);
+    try { localStorage.setItem('portfolify_draft_is_fresh', 'false'); } catch (e) {}
     setHistory((prev) => {
       const trimmed = prev.slice(0, historyIndex + 1);
       return [...trimmed, newState];
@@ -790,7 +835,7 @@ export const PortfolioProvider = ({ children }) => {
     if (themeId) setThemePreset(themeId);
   }, [setThemePreset]);
 
-  const sendChatMessage = useBuilderChat({ portfolio, getAuthHeaders, pushState, persistSession, chatMessagesRef,
+  const sendChatMessage = useBuilderChat({ portfolio, isFreshSession, getAuthHeaders, pushState, persistSession, chatMessagesRef,
     setChatMessages, setIsGenerating, setCurrentPrompt, setStreamingCode, setActiveTasks, setActiveTab, setHasGeneratedFirstPortfolio });
 
   const refineSectionWithAi = useCallback((sectionId, prompt) => sendChatMessage(prompt, { sectionId }), [sendChatMessage]);

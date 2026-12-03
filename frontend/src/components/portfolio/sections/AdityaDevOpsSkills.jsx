@@ -31,14 +31,14 @@ export const AdityaDevOpsSkills = ({ data, sectionId }) => {
       <div className="text-center max-w-2xl mx-auto mb-14">
         <EditableText
           as="span"
-          value={subheading || "WHAT I DO"}
+          value={subheading || ''}
           onSave={(val) => updateSectionField(sectionId, 'subheading', val)}
           singleLine
           className="text-xs uppercase tracking-widest font-mono font-semibold block mb-2 text-sky-400"
         />
         <EditableText
           as="h2"
-          value={heading || "Skills & Capabilities"}
+          value={heading || ''}
           onSave={(val) => updateSectionField(sectionId, 'heading', val)}
           singleLine
           className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white"
