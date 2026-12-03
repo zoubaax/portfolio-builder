@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useGithubOAuth } from '../../hooks/useGithubOAuth';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useUser, useClerk } from '@clerk/react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import {
@@ -166,29 +167,6 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     };
   }, [user?.id, resolveHeaders]);
 
-  // 2. Listen for OAuth popup postMessage success with origin validation
-  useEffect(() => {
-    const handleOAuthMessage = (event) => {
-      const allowedOrigins = [
-        window.location.origin,
-        API_BASE_URL.startsWith('http') ? new URL(API_BASE_URL).origin : window.location.origin,
-      ];
-      if (!allowedOrigins.includes(event.origin)) {
-        return;
-      }
-
-      if (event.data?.type === 'GITHUB_OAUTH_SUCCESS') {
-        const { username, avatarUrl } = event.data;
-        setLinkedAccount({ connected: true, username, avatarUrl });
-        setSuccessNotice(`Compte GitHub @${username} authentifié et connecté avec succès !`);
-        handleFetchRepos(username);
-      }
-    };
-
-    window.addEventListener('message', handleOAuthMessage);
-    return () => window.removeEventListener('message', handleOAuthMessage);
-  }, [user?.id]);
-
   // Method: Fetch repositories for the authenticated GitHub user
   const handleFetchRepos = async (userToFetch) => {
     if (!userToFetch) return;
@@ -216,32 +194,21 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     }
   }, [verifiedUsername]);
 
-  // Method: Initiate direct GitHub OAuth flow via secure popup (decoupled from Clerk email conflicts)
-  const handleLinkGitHubOAuth = () => {
+  const connectGithub = useGithubOAuth(resolveHeaders, async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/github/status`, { headers: await resolveHeaders() });
+      const result = await response.json();
+      if (response.ok && result.success) {
+        setLinkedAccount(result.data);
+        if (result.data.connected) setSuccessNotice(`Compte GitHub @${result.data.username} connecté.`);
+      }
+    } catch { setError('Impossible de vérifier la connexion GitHub.'); }
+  }, setError);
+
+  const handleLinkGitHubOAuth = async () => {
     setIsLinkingOAuth(true);
     setError(null);
-    try {
-      const userId = user?.id || 'guest';
-      const authUrl = `${API_BASE_URL}/api/v1/github/authorize?userId=${encodeURIComponent(userId)}`;
-      const width = 600;
-      const height = 750;
-      const left = window.screen.width / 2 - width / 2;
-      const top = window.screen.height / 2 - height / 2;
-
-      const popup = window.open(
-        authUrl,
-        'github_oauth_popup',
-        `width=${width},height=${height},top=${top},left=${left},scrollbars=yes,status=yes`
-      );
-
-      if (!popup) {
-        throw new Error('Le pop-up d\'authentification a été bloqué par votre navigateur. Veuillez autoriser les fenêtres pop-up.');
-      }
-    } catch (err) {
-      setError(err.message || 'Erreur lors de l\'ouverture de la connexion GitHub.');
-    } finally {
-      setIsLinkingOAuth(false);
-    }
+    try { await connectGithub(); } finally { setIsLinkingOAuth(false); }
   };
 
   // Method: Disconnect GitHub account
@@ -376,7 +343,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     const projectsToAdd = enrichedProjects.map((p, idx) => {
       const summary = p.aiSummary || {};
       const fallbackTitle = p.name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      const fallbackDesc = p.readmeSnippet ? p.readmeSnippet.slice(0, 160) + '...' : (p.description || 'Projet open-source certifié GitHub');
+      const fallbackDesc = p.readmeSnippet ? p.readmeSnippet.slice(0, 160) + '...' : (p.description || '');
 
       return {
         id: `proj-gh-${p.id || Date.now() + idx}`,
@@ -385,7 +352,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
         tags: (Array.isArray(summary.tags) && summary.tags.length > 0)
           ? summary.tags
           : [p.language, ...(p.topics || [])].filter(Boolean).slice(0, 4),
-        metrics: summary.metrics || `${p.stars || 0} Stars • GitHub Certified`,
+        metrics: summary.metrics || (Number.isFinite(p.stars) ? `${p.stars} GitHub stars` : ''),
         github: p.url,
         link: p.homepage || p.url,
         image:
@@ -603,8 +570,8 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
             </h1>
             <p className="text-sm opacity-70 mt-1">
               {verifiedUsername
-                ? `Connecté de façon certifiée avec votre profil GitHub @${verifiedUsername}. Cochez vos projets et appliquez-les à votre portfolio.`
-                : `Authentifiez votre compte officiel GitHub via OAuth pour importer et certifier vos projets légitimes.`}
+                ? `Connecté à votre profil GitHub @${verifiedUsername}. Cochez vos projets et appliquez-les à votre portfolio.`
+                : `Authentifiez votre compte officiel GitHub via OAuth pour importer vos projets.`}
             </p>
           </div>
 
@@ -684,7 +651,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
                 Connecter votre compte GitHub
               </h2>
               <p className="text-xs opacity-70 max-w-sm mx-auto leading-relaxed">
-                Synchronisez vos dépôts publics certifiés directement avec votre portfolio.
+                Synchronisez vos dépôts publics directement avec votre portfolio.
               </p>
             </div>
 
@@ -831,7 +798,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
                           {proj.title}
                         </h3>
                         <p className="text-xs opacity-70 line-clamp-2 mt-1 leading-relaxed">
-                          {proj.description || 'Projet open-source certifié GitHub'}
+                          {proj.description || ''}
                         </p>
                       </div>
 

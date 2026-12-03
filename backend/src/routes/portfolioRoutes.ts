@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import { portfolioController } from '../controllers/portfolioController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerifiedAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { z } from 'zod';
+
+import { chatbotSettingsSchema } from '../schemas/chatbot.js';
+import { chatbotController } from '../controllers/chatbotController.js';
 
 const router = Router();
 
@@ -40,6 +43,8 @@ router.post('/', requireAuth, validateBody(createPortfolioSchema), portfolioCont
 router.get('/:id', requireAuth, portfolioController.getById);
 router.put('/:id', requireAuth, validateBody(updatePortfolioSchema), portfolioController.update);
 router.delete('/:id', requireAuth, portfolioController.delete);
+
+router.put('/:id/chatbot-settings', requireVerifiedAuth, validateBody(chatbotSettingsSchema), chatbotController.saveSettings);
 
 // Version Control & Rollback Routes
 router.get('/:id/versions', requireAuth, portfolioController.getVersions);

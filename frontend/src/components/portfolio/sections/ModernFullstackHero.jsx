@@ -5,12 +5,9 @@ import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { RiCameraLine } from 'react-icons/ri';
 
 export const ModernFullstackHero = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, effectiveAvatar, githubUsername, isMobileViewport } = usePortfolio();
+  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
   const [isImagePickerOpen, setIsImagePickerOpen] = useState(false);
-  const isUnsplash = !data?.avatar || data.avatar.includes('unsplash.com');
-  const displayAvatar = isUnsplash
-    ? (effectiveAvatar || (githubUsername ? `https://github.com/${githubUsername}.png` : ''))
-    : data.avatar;
+  const displayAvatar = data?.avatar || '';
 
   return (
     <>
@@ -20,11 +17,11 @@ export const ModernFullstackHero = ({ data = {}, sectionId }) => {
             className="relative group/avatar cursor-pointer inline-block"
             onClick={() => isEditMode && setIsImagePickerOpen(true)}
           >
-            <img
+            {displayAvatar && (<img
               className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 border-pink-500/80 shadow-xl transition-all duration-300 group-hover/avatar:scale-105 group-hover/avatar:shadow-pink-500/30"
-              src={displayAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80"}
+              src={displayAvatar || undefined}
               alt={data?.name || "Avatar"}
-            />
+            />)}
             {isEditMode && (
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-full z-20">
                 <RiCameraLine className="w-6 h-6 text-white" />
@@ -34,13 +31,13 @@ export const ModernFullstackHero = ({ data = {}, sectionId }) => {
         </div>
 
         <h1 className="break-words max-w-full text-4xl md:text-6xl font-bold tracking-tight">
-          <EditableText value={data?.name || 'Modern Developer'} onChange={(val) => updateSectionField(sectionId, 'name', val)} />
+          <EditableText value={data?.name || ''} onSave={(val) => updateSectionField(sectionId, 'name', val)} />
         </h1>
         <p className="text-xl md:text-2xl text-zinc-300 font-medium">
-          <EditableText value={data?.title || 'Full Stack Engineer'} onChange={(val) => updateSectionField(sectionId, 'title', val)} />
+          <EditableText value={data?.title || ''} onSave={(val) => updateSectionField(sectionId, 'title', val)} />
         </p>
         <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto">
-          <EditableText value={data?.tagline || 'Crafting modern full-stack web experiences with high fidelity.'} onChange={(val) => updateSectionField(sectionId, 'tagline', val)} />
+          <EditableText value={data?.tagline || ''} onSave={(val) => updateSectionField(sectionId, 'tagline', val)} />
         </p>
         {data?.primaryCta && (
           <div className="pt-4">

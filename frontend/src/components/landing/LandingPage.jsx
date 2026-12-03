@@ -152,7 +152,8 @@ export const LandingPage = ({ onStartStudio }) => {
 
   // Launch Agent: Immediately opens Studio Workspace where tasks execute live in chat
   const handleLaunchAgent = async () => {
-    const finalPrompt = prompt.trim() || 'Senior Full-Stack & AI Engineer with 5 years experience, dark bento design with metrics';
+    const finalPrompt = prompt.trim();
+    if (!finalPrompt) return;
 
     // 1. Immediately transition to Studio Workspace
     if (onStartStudio) {
@@ -312,7 +313,7 @@ export const LandingPage = ({ onStartStudio }) => {
                   handleLaunchAgent();
                 }
               }}
-              placeholder="e.g. Senior Full-Stack & AI Engineer with 5 years experience, dark bento design with metrics..."
+              placeholder="Describe your role, real experience, projects, and preferred design…"
               rows={2}
               className="w-full bg-transparent text-sm sm:text-base text-white placeholder-gray-500 outline-none resize-none leading-relaxed"
             />

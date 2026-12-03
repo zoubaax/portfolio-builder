@@ -1,3 +1,4 @@
+import { builderContext } from '../../../shared/portfolioSecurity';
 import JSZip from 'jszip';
 
 /**
@@ -5,6 +6,7 @@ import JSZip from 'jszip';
  * React 19 + Tailwind CSS v4 + Vite project files map.
  */
 export function generateProjectFiles(portfolio) {
+  portfolio = builderContext(portfolio);
   const meta = portfolio?.meta || {};
   const theme = portfolio?.theme || {};
   const palette = theme?.palette || {};
@@ -16,7 +18,7 @@ export function generateProjectFiles(portfolio) {
   const skillsSec = sections.find((s) => s.type === 'skills');
   const contactSec = sections.find((s) => s.type === 'contact');
 
-  const title = meta.title || 'My Developer Portfolio';
+  const title = meta.title || 'Portfolio';
   const description = meta.description || 'Personal professional portfolio showcase.';
 
   const files = {};
@@ -219,13 +221,13 @@ export const Hero = () => {
               : ''
           }
           <h1 className="text-4xl md:text-6xl font-extrabold tracking-tight leading-[1.1]">
-            Hi, I'm <span style={{ color: 'var(--theme-accent)' }}>${escapeJsString(heroData.name || 'Alex')}</span>
+            Hi, I'm <span style={{ color: 'var(--theme-accent)' }}>${escapeJsString(heroData.name || '')}</span>
           </h1>
           <p className="text-lg md:text-xl font-medium text-[var(--theme-text-primary)]">
-            ${escapeJsString(heroData.title || 'Full-Stack Developer')}
+            ${escapeJsString(heroData.title || '')}
           </p>
           <p className="text-base text-[var(--theme-text-secondary)] leading-relaxed max-w-xl">
-            ${escapeJsString(heroData.tagline || 'Building high-performance software systems and modern web applications.')}
+            ${escapeJsString(heroData.tagline || '')}
           </p>
           <div className="flex flex-wrap items-center gap-4 pt-2">
             <a
@@ -247,7 +249,7 @@ export const Hero = () => {
         <div className="lg:col-span-5 flex justify-center">
           <div className="relative group w-64 h-64 sm:w-80 sm:h-80 rounded-3xl overflow-hidden border border-[var(--theme-border)] p-2 bg-[var(--theme-surface)] shadow-2xl">
             <img
-              src="${escapeJsString(heroData.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80')}"
+              src="${escapeJsString(heroData.avatar || '')}"
               alt="${escapeJsString(heroData.name || 'Portrait')}"
               className="w-full h-full object-cover rounded-2xl"
             />
@@ -462,7 +464,7 @@ export const Contact = () => {
           ${escapeJsString(contactData.heading || "Let's Build Something Great Together")}
         </h2>
         <p className="text-sm text-[var(--theme-text-secondary)] max-w-md mx-auto">
-          ${escapeJsString(contactData.subheading || 'Feel free to reach out for collaborations, high-impact roles, or project inquiries.')}
+          ${escapeJsString(contactData.subheading || '')}
         </p>
       </div>
 

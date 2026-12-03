@@ -60,41 +60,52 @@ const PROVIDER_OPTIONS = [
   },
 ];
 
-export const AiChatbotSettingsModal = ({ isOpen, onClose, portfolio, onSave }) => {
-  if (!isOpen) return null;
+export const AiChatbotSettingsModal = ({ isOpen, ...props }) => isOpen ? <ChatbotSettingsForm {...props} /> : null;
+
+const ChatbotSettingsForm = ({ onClose, portfolio, onSave }) => {
 
   const currentConfig = portfolio?.aiChatbot || {};
 
-  const [enabled, setEnabled] = useState(currentConfig.enabled !== false);
+  const [enabled, setEnabled] = useState(currentConfig.enabled === true);
   const [provider, setProvider] = useState(currentConfig.provider || 'openai');
   const [model, setModel] = useState(currentConfig.model || 'gpt-4o-mini');
-  const [apiKey, setApiKey] = useState(currentConfig.apiKey || '');
+  const [apiKey, setApiKey] = useState('');
+  const [removeApiKey, setRemoveApiKey] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const selectedProviderData = PROVIDER_OPTIONS.find((p) => p.id === provider) || PROVIDER_OPTIONS[0];
 
   const handleProviderChange = (newProvider) => {
     setProvider(newProvider);
+    setApiKey('');
+    setRemoveApiKey(false);
     const pData = PROVIDER_OPTIONS.find((p) => p.id === newProvider);
     if (pData && pData.models.length > 0) {
       setModel(pData.models[0].id);
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setIsSaving(true);
+    setSaveError('');
     const updatedChatbotConfig = {
       enabled,
       provider,
       model,
-      apiKey: apiKey.trim(),
+      ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      removeApiKey,
     };
 
-    onSave(updatedChatbotConfig);
-    setSavedSuccess(true);
-    setTimeout(() => {
-      setSavedSuccess(false);
+    try {
+      await onSave(updatedChatbotConfig);
+      setApiKey('');
+      setSavedSuccess(true);
       onClose();
-    }, 600);
+    } catch (error) {
+      setSaveError(error.message || 'Impossible de sauvegarder la configuration.');
+    } finally { setIsSaving(false); }
   };
 
   return (
@@ -227,6 +238,9 @@ export const AiChatbotSettingsModal = ({ isOpen, onClose, portfolio, onSave }) =
                 </label>
                 <input
                   type="password"
+                  aria-label="Clé API de l’assistant"
+                  autoComplete="new-password"
+                  disabled={removeApiKey}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder={selectedProviderData.placeholder}
@@ -234,14 +248,21 @@ export const AiChatbotSettingsModal = ({ isOpen, onClose, portfolio, onSave }) =
                 />
                 <p className="text-[10px] text-zinc-500 mt-1.5 flex items-center gap-1">
                   <RiInformationLine className="w-3 h-3 text-zinc-400 shrink-0" />
-                  Si vous laissez ce champ vide, le serveur utilisera la clé système configurée par défaut.
+                  Une nouvelle clé est chiffrée sur le serveur. Laissez vide pour conserver votre clé enregistrée pour ce fournisseur.
                 </p>
+                {currentConfig.hasApiKey && currentConfig.provider === provider && (
+                  <label className="flex items-center gap-2 text-xs mt-2">
+                    <input type="checkbox" checked={removeApiKey} onChange={e => { setRemoveApiKey(e.target.checked); setApiKey(''); }} />
+                    Supprimer la clé enregistrée et utiliser la configuration du serveur
+                  </label>
+                )}
               </div>
             </>
           )}
 
         </div>
 
+        {saveError && <p role="alert" className="px-5 py-2 text-sm text-rose-400">{saveError}</p>}
         {/* Footer Actions */}
         <div className="h-14 px-5 border-t border-zinc-800 bg-zinc-900/60 flex items-center justify-between">
           <button
@@ -255,6 +276,7 @@ export const AiChatbotSettingsModal = ({ isOpen, onClose, portfolio, onSave }) =
           <button
             type="button"
             onClick={handleSave}
+            disabled={isSaving}
             className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${
               savedSuccess
                 ? 'bg-emerald-500 text-white shadow-xs'

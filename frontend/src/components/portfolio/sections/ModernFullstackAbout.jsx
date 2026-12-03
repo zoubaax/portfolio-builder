@@ -4,24 +4,18 @@ import { usePortfolio } from '../../../context/PortfolioContext';
 
 export const ModernFullstackAbout = ({ data = {}, sectionId }) => {
   const { updateSectionField } = usePortfolio();
-  const bio = Array.isArray(data?.bio) ? data.bio : [
-    "Full-stack engineer building modern web applications with React, Next.js, and Node.",
-    "Focused on performance, clean architecture, and delightful user experiences."
-  ];
-  const stats = Array.isArray(data?.stats) ? data.stats : [
-    { value: '5+', label: 'Years Exp' },
-    { value: '30+', label: 'Projects' }
-  ];
+  const bio = Array.isArray(data?.bio) ? data.bio : (typeof data?.bio === 'string' && data.bio ? [data.bio] : []);
+  const stats = Array.isArray(data?.stats) ? data.stats : [];
 
   return (
     <section id={sectionId} className='modern-fullstack-about py-16 px-6 max-w-5xl mx-auto space-y-8'>
       <div className="space-y-2">
         <h2 className='text-3xl md:text-4xl font-bold tracking-tight'>
-          <EditableText value={data?.heading || 'About Me'} onChange={(val) => updateSectionField(sectionId, 'heading', val)} />
+          <EditableText value={data?.heading || 'About Me'} onSave={(val) => updateSectionField(sectionId, 'heading', val)} />
         </h2>
         {data?.subheading && (
           <h3 className='text-sm uppercase tracking-widest text-pink-400 font-semibold'>
-            <EditableText value={data.subheading} onChange={(val) => updateSectionField(sectionId, 'subheading', val)} />
+            <EditableText value={data.subheading} onSave={(val) => updateSectionField(sectionId, 'subheading', val)} />
           </h3>
         )}
       </div>
@@ -29,7 +23,7 @@ export const ModernFullstackAbout = ({ data = {}, sectionId }) => {
       <div className="space-y-4 text-zinc-300 leading-relaxed text-lg">
         {bio.map((paragraph, index) => (
           <p key={index}>
-            <EditableText value={paragraph} onChange={(val) => updateSectionField(sectionId, `bio.${index}`, val)} />
+            <EditableText value={paragraph} onSave={(val) => updateSectionField(sectionId, `bio.${index}`, val)} />
           </p>
         ))}
       </div>

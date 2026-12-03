@@ -1,27 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const GalacticNoirProjects = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
-  const fallbackProjects = [
-    {
-      "title": "Project Alpha",
-      "description": "High performance scalable web application.",
-      "tags": [
-        "React",
-        "Tailwind"
-      ],
-      "demoUrl": "#"
-    }
-  ];
-  const projectList = (Array.isArray(data?.projects) && data.projects.length > 0)
+  const { isMobileViewport } = usePortfolio();
+
+  const projectList = (Array.isArray(data?.projects))
     ? data.projects
-    : (Array.isArray(data?.items) && data.items.length > 0 ? data.items : fallbackProjects);
+    : (Array.isArray(data?.items) ? data.items : []);
 
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6'} overflow-hidden max-w-full`} id={sectionId}>

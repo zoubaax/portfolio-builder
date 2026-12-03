@@ -1,19 +1,16 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const MidnightCodeAbout = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
-  const fallbackBio = "I'm a passionate software engineer focused on building clean, accessible, and high-performance digital experiences.";
+  const { isMobileViewport } = usePortfolio();
   const bioParagraphs = Array.isArray(data?.bio)
     ? data.bio
     : (typeof data?.bio === 'string' && data.bio.trim()
         ? data.bio.split('\n\n').filter(Boolean)
-        : [fallbackBio]);
+        : []);
 
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6 md:px-12'} overflow-hidden max-w-full mb-16 scroll-mt-16 md:mb-24 lg:mb-36 lg:scroll-mt-24`} id={sectionId} aria-label="About me">

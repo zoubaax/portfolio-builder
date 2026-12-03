@@ -382,10 +382,13 @@ export const StudioLeftPanel = () => {
                 </div>
 
                 <div className="mt-3.5 pt-2.5 border-t border-white/10 flex items-center justify-between text-[10px] text-gray-400 font-mono">
-                  <span>MODEL: NVIDIA NEMOTRON 3 ULTRA 550B</span>
+                  <span>PROCESSING YOUR REQUEST</span>
                   <span className="text-[#FF4500] animate-pulse">SYNTHESIZING...</span>
                 </div>
               </div>
+            )}
+          </div>
+
             )}
           </div>
 

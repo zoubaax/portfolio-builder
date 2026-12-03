@@ -7,13 +7,10 @@ import { SocialLinksModal } from '../../common/SocialLinksModal';
 import { RiCameraLine } from 'react-icons/ri';
 
 export const GalacticNoirHero = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, effectiveAvatar, githubUsername, isMobileViewport } = usePortfolio();
+  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
   const [isImagePickerOpen, setIsImagePickerOpen] = useState(false);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
-  const isUnsplash = !data?.avatar || data.avatar.includes('unsplash.com');
-  const displayAvatar = isUnsplash
-    ? (effectiveAvatar || (githubUsername ? `https://github.com/${githubUsername}.png` : ''))
-    : data.avatar;
+  const displayAvatar = data?.avatar || '';
 
   return (
     <>
@@ -86,7 +83,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                   maxWidth: "100%"
                 }}
               >
-                <EditableText value={data?.name || 'Your Name'} as="h1" />
+                <EditableText value={data?.name || ''} as="h1" />
               </h1>
             </div>
 
@@ -100,7 +97,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                 opacity: "1"
               }}
             >
-              <span>{data?.title ? data.title.toUpperCase() : 'FULL-STACK · CLOUD · DEVELOPER'}</span>
+              <span>{data?.title ? data.title.toUpperCase() : ''}</span>
             </div>
 
             {/* Tagline / Bio */}
@@ -116,7 +113,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
               }}
             >
               <EditableText
-                value={data?.tagline || data?.bio?.[0] || 'Building intelligent systems at the intersection of full-stack engineering and machine learning.'}
+                value={data?.tagline || data?.bio?.[0] || ''}
                 as="p"
               />
             </p>
@@ -140,7 +137,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                     textAlign: isMobileViewport ? "center" : "left"
                   }}
                 >
-                  <EditableText value={data?.tagline || 'BUILDER'} as="span" />
+                  <EditableText value={data?.tagline || ''} as="span" />
                 </span>
               </div>
             </div>
@@ -193,12 +190,12 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                   {/* Front Card */}
                   <div style={{ position: "absolute", inset: "0", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", borderRadius: "20px", overflow: "hidden", border: "1px solid rgba(0,217,255,0.12)", boxShadow: "0 0 60px rgba(0,217,255,0.04), 0 32px 80px rgba(0,0,0,0.4)" }}>
                     <div className="relative group/avatar cursor-pointer w-full h-full" onClick={() => isEditMode && setIsImagePickerOpen(true)}>
-                      <img
+                      {displayAvatar && (<img
                         className="object-cover"
                         style={{ position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top", zIndex: "1" }}
-                        src={displayAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"}
+                        src={displayAvatar || undefined}
                         alt={data?.name || "Avatar"}
-                      />
+                      />)}
                       {isEditMode && (
                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-inherit z-20">
                           <RiCameraLine className="w-6 h-6 text-white" />
@@ -217,12 +214,12 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                   {/* Back Card */}
                   <div style={{ position: "absolute", inset: "0", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", borderRadius: "20px", overflow: "hidden", border: "1px solid rgba(167,139,250,0.2)", boxShadow: "0 0 60px rgba(167,139,250,0.06), 0 32px 80px rgba(0,0,0,0.4)" }}>
                     <div className="relative group/avatar cursor-pointer w-full h-full" onClick={() => isEditMode && setIsImagePickerOpen(true)}>
-                      <img
+                      {displayAvatar && (<img
                         className="object-cover"
                         style={{ position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top", zIndex: "1" }}
-                        src={displayAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"}
+                        src={displayAvatar || undefined}
                         alt={data?.name || "Avatar"}
-                      />
+                      />)}
                       {isEditMode && (
                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-inherit z-20">
                           <RiCameraLine className="w-6 h-6 text-white" />
@@ -231,7 +228,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                     </div>
                     <div style={{ position: "absolute", inset: "0", backgroundImage: "linear-gradient(rgba(167,139,250,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,0.04) 1px,transparent 1px)", backgroundSize: "24px 24px", zIndex: "2", pointerEvents: "none" }} />
                     <div style={{ position: "absolute", bottom: "0", left: "0", right: "0", padding: "10px 14px", background: "linear-gradient(to top,rgba(0,0,0,0.8),transparent)", display: "flex", justifyContent: "space-between", zIndex: "4" }}>
-                      <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(167,139,250,0.75)", letterSpacing: "0.15em" }}>DEVELOPER</span>
+                      <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(167,139,250,0.75)", letterSpacing: "0.15em" }}>{data?.title || ''}</span>
                       <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(245,158,11,0.75)", letterSpacing: "0.15em" }}>PORTFOLIO</span>
                     </div>
                   </div>
@@ -268,13 +265,13 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
           {/* Desktop Right Column (Hidden on mobile / when isMobileViewport) */}
           <div className={`relative ${isMobileViewport ? 'hidden' : 'hidden md:flex'} flex-col items-center justify-center`} style={{ width: "300px", opacity: "1", transform: "none" }}>
             <div style={{ position: "absolute", top: "-18px", left: "-28px", background: "rgba(0, 217, 255, 0.06)", border: "1px solid rgba(0, 217, 255, 0.19)", borderRadius: "8px", padding: "5px 10px", fontFamily: "DM Mono, monospace", fontSize: "10px", color: "rgba(0, 217, 255, 0.8)", letterSpacing: "0.12em", whiteSpace: "nowrap", backdropFilter: "blur(8px)", zIndex: "20" }}>
-              REACT · TYPESCRIPT
+              {data?.badge || ''}
             </div>
             <div style={{ position: "absolute", top: "20px", right: "-36px", background: "rgba(74, 222, 128, 0.06)", border: "1px solid rgba(74, 222, 128, 0.19)", borderRadius: "8px", padding: "5px 10px", fontFamily: "DM Mono, monospace", fontSize: "10px", color: "rgba(74, 222, 128, 0.8)", letterSpacing: "0.12em", whiteSpace: "nowrap", backdropFilter: "blur(8px)", zIndex: "20" }}>
-              ▲ FULL-STACK ARCHITECT
+              {data?.title || ''}
             </div>
             <div style={{ position: "absolute", bottom: "80px", right: "-40px", background: "rgba(167, 139, 250, 0.06)", border: "1px solid rgba(167, 139, 250, 0.19)", borderRadius: "8px", padding: "5px 10px", fontFamily: "DM Mono, monospace", fontSize: "10px", color: "rgba(167, 139, 250, 0.8)", letterSpacing: "0.12em", whiteSpace: "nowrap", backdropFilter: "blur(8px)", zIndex: "20" }}>
-              ⚙ CLOUD & DEVOPS
+              {data?.name || ''}
             </div>
 
             <div style={{ width: "100%", height: "380px", perspective: "1000px", cursor: "pointer" }}>
@@ -282,12 +279,12 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                 {/* Desktop Front Card */}
                 <div style={{ position: "absolute", inset: "0", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", borderRadius: "24px", overflow: "hidden", border: "1px solid rgba(0,217,255,0.12)", boxShadow: "0 0 60px rgba(0,217,255,0.04), 0 32px 80px rgba(0,0,0,0.4)" }}>
                   <div className="relative group/avatar cursor-pointer w-full h-full" onClick={() => isEditMode && setIsImagePickerOpen(true)}>
-                    <img
+                    {displayAvatar && (<img
                       className="object-cover"
                       style={{ position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top", zIndex: "1" }}
-                      src={displayAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"}
+                      src={displayAvatar || undefined}
                       alt={data?.name || "Avatar"}
-                    />
+                    />)}
                     {isEditMode && (
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-inherit z-20">
                         <RiCameraLine className="w-6 h-6 text-white" />
@@ -305,12 +302,12 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                 {/* Desktop Back Card */}
                 <div style={{ position: "absolute", inset: "0", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)", borderRadius: "24px", overflow: "hidden", border: "1px solid rgba(167,139,250,0.2)", boxShadow: "0 0 60px rgba(167,139,250,0.06), 0 32px 80px rgba(0,0,0,0.4)" }}>
                   <div className="relative group/avatar cursor-pointer w-full h-full" onClick={() => isEditMode && setIsImagePickerOpen(true)}>
-                    <img
+                    {displayAvatar && (<img
                       className="object-cover"
                       style={{ position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center top", zIndex: "1" }}
-                      src={displayAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80"}
+                      src={displayAvatar || undefined}
                       alt={data?.name || "Avatar"}
-                    />
+                    />)}
                     {isEditMode && (
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center rounded-inherit z-20">
                         <RiCameraLine className="w-6 h-6 text-white" />
@@ -319,7 +316,7 @@ export const GalacticNoirHero = ({ data = {}, sectionId }) => {
                   </div>
                   <div style={{ position: "absolute", inset: "0", backgroundImage: "linear-gradient(rgba(167,139,250,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(167,139,250,0.04) 1px,transparent 1px)", backgroundSize: "24px 24px", zIndex: "2", pointerEvents: "none" }} />
                   <div style={{ position: "absolute", bottom: "0", left: "0", right: "0", padding: "12px 16px", background: "linear-gradient(to top,rgba(0,0,0,0.8),transparent)", display: "flex", justifyContent: "space-between", zIndex: "4" }}>
-                    <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(167,139,250,0.75)", letterSpacing: "0.15em" }}>DEVELOPER</span>
+                    <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(167,139,250,0.75)", letterSpacing: "0.15em" }}>{data?.title || ''}</span>
                     <span style={{ fontFamily: "DM Mono,monospace", fontSize: "9px", color: "rgba(245,158,11,0.75)", letterSpacing: "0.15em" }}>PORTFOLIO</span>
                   </div>
                 </div>

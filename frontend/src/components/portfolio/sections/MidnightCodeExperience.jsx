@@ -1,24 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const MidnightCodeExperience = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
-  const fallbackExp = [
-  {
-    "role": "Lead Engineer",
-    "company": "Tech Corp",
-    "period": "2023 - Present",
-    "description": "Architecture & delivery."
-  }
-];
-  const expList = (Array.isArray(data?.items) && data.items.length > 0)
+  const { isMobileViewport } = usePortfolio();
+
+  const expList = (Array.isArray(data?.items))
     ? data.items
-    : (Array.isArray(data?.experience) && data.experience.length > 0 ? data.experience : fallbackExp);
+    : (Array.isArray(data?.experience) && data.experience.length > 0 ? data.experience : []);
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6 md:px-12'} overflow-hidden max-w-full mb-16 scroll-mt-16 md:mb-24 lg:mb-36 lg:scroll-mt-24`} id={sectionId} aria-label="Work experience">
       <div className="sticky top-0 z-20 -mx-6 mb-4 w-screen bg-slate-900/75 px-6 py-5 backdrop-blur md:-mx-12 md:px-12 lg:sr-only lg:relative lg:top-auto lg:mx-auto lg:w-full lg:px-0 lg:py-0 lg:opacity-0">
@@ -29,9 +20,9 @@ export const MidnightCodeExperience = ({ data = {}, sectionId }) => {
       <div>
         <ol className="group/list">
           {expList.map((exp, index) => {
-            const role = exp?.role || exp?.title || 'Software Engineer';
+            const role = exp?.role || exp?.title || '';
             const company = exp?.company || exp?.organization || '';
-            const period = exp?.period || exp?.duration || exp?.year || '2023 — Present';
+            const period = exp?.period || exp?.duration || exp?.year || '';
             const desc = exp?.description || exp?.summary || '';
             const skills = Array.isArray(exp?.skills) ? exp.skills : (Array.isArray(exp?.technologies) ? exp.technologies : []);
             return (

@@ -11,12 +11,10 @@ import { usePortfolio } from '../../context/PortfolioContext';
 import { PortfolioChatWidget } from './PortfolioChatWidget';
 
 export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
-  const { isMobileViewport } = usePortfolio();
+  const { isMobileViewport, portfolioId } = usePortfolio();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  if (!portfolio) return null;
-
-  const { theme, sections = [], meta } = portfolio;
+  const { theme, sections = [], meta } = portfolio || {};
   const palette = theme?.palette || {};
   const typography = theme?.typography || {};
 
@@ -36,6 +34,8 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
     '--theme-mono-font': typography.monoFont || "'JetBrains Mono', monospace",
     '--theme-radius': typography.radius || '0.875rem',
   }), [palette, typography]);
+
+  if (!portfolio) return null;
 
   const heroSection = sections.find(s => s.type === 'hero');
   const heroName = heroSection?.data?.name || meta?.title?.split('—')[0]?.trim() || 'Portfolio';
@@ -203,7 +203,7 @@ export const PortfolioRenderer = ({ portfolio, isPreview = false }) => {
 
       {/* Floating AI Digital Twin Recruiter Chatbot (Rendered on standalone/public pages) */}
       {!isPreview && (
-        <PortfolioChatWidget portfolio={portfolio} />
+        <PortfolioChatWidget portfolio={portfolio} portfolioId={portfolioId} />
       )}
     </div>
   );

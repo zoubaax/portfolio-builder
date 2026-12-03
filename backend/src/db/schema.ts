@@ -1,4 +1,4 @@
-import { pgTable, text, varchar, timestamp, boolean, integer, jsonb, uuid } from 'drizzle-orm/pg-core';
+import { pgTable, text, varchar, timestamp, boolean, integer, jsonb } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 /**
@@ -49,6 +49,22 @@ export const portfolioVersions = pgTable('portfolio_versions', {
   snapshotData: jsonb('snapshot_data').notNull(),
   promptNote: text('prompt_note'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Private configuration is deliberately outside portfolio JSON and snapshots.
+export const portfolioChatbotSettings = pgTable('portfolio_chatbot_settings', {
+  portfolioId: text('portfolio_id').primaryKey().references(() => portfolios.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').default(false).notNull(),
+  provider: text('provider').notNull(),
+  model: text('model').notNull(),
+  encryptedApiKey: text('encrypted_api_key'),
+});
+
+export const oauthStates = pgTable('oauth_states', {
+  stateHash: text('state_hash').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
 // Relational Definitions

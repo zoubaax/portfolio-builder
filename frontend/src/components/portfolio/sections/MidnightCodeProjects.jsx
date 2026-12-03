@@ -1,27 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
-  const fallbackProjects = [
-  {
-    "title": "Project Alpha",
-    "description": "High performance scalable web application.",
-    "tags": [
-      "React",
-      "Tailwind"
-    ],
-    "demoUrl": "#"
-  }
-];
-  const projectList = (Array.isArray(data?.projects) && data.projects.length > 0)
+  const { isMobileViewport } = usePortfolio();
+
+  const projectList = (Array.isArray(data?.projects))
     ? data.projects
-    : (Array.isArray(data?.items) && data.items.length > 0 ? data.items : fallbackProjects);
+    : (Array.isArray(data?.items) ? data.items : []);
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6 md:px-12'} overflow-hidden max-w-full mb-16 scroll-mt-16 md:mb-24 lg:mb-36 lg:scroll-mt-24`} id={sectionId} aria-label="Selected projects">
       <div className="sticky top-0 z-20 -mx-6 mb-4 w-screen bg-slate-900/75 px-6 py-5 backdrop-blur md:-mx-12 md:px-12 lg:sr-only lg:relative lg:top-auto lg:mx-auto lg:w-full lg:px-0 lg:py-0 lg:opacity-0">
@@ -32,8 +20,8 @@ export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
       <div>
         <ul className="group/list">
           {projectList.map((project, idx) => {
-            const projectImg = project?.imageUrl || project?.image || 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=640&q=80';
-            const projectLink = project?.liveUrl || project?.githubUrl || '#';
+            const projectImg = project?.imageUrl || project?.image || '';
+            const projectLink = project?.link || project?.github || project?.liveUrl || project?.githubUrl || undefined;
             const tags = Array.isArray(project?.tags) ? project.tags : (Array.isArray(project?.technologies) ? project.technologies : []);
             return (
               <li key={project?.id || idx} className="max-w-full break-words mb-12">
@@ -61,14 +49,14 @@ export const MidnightCodeProjects = ({ data = {}, sectionId }) => {
                       </ul>
                     )}
                   </div>
-                  <img
+                  {projectImg && (<img
                     className="max-w-full h-auto aspect-video object-cover rounded border-2 border-slate-200/10 transition group-hover:border-slate-200/30 sm:order-1 sm:col-span-2 sm:translate-y-1"
                     alt={project?.title || "Project preview"}
                     loading="lazy"
                     width="200"
                     height="112"
                     src={projectImg}
-                  />
+                  />)}
                 </div>
               </li>
             );

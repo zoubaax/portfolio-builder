@@ -4,9 +4,9 @@ import {
   generatePortfolioFromPrompt,
   summarizeProjectWithAi,
   suggestPalettesForPrompt,
-  chatWithPortfolioAi,
 } from '../services/aiService.js';
 import { imageService } from '../services/imageService.js';
+import { SecurityError } from '../utils/securityConfig.js';
 import { aiUsageService, estimateTokens } from '../services/aiUsageService.js';
 import { sendSuccess, sendError } from '../utils/response.js';
 
@@ -17,7 +17,7 @@ export const aiController = {
   async streamChat(req: Request, res: Response) {
     const startTime = Date.now();
     const userId = (req as any).auth?.userId || req.body.userId || null;
-    const { portfolio, prompt, provider, byokKey } = req.body;
+    const { portfolio, prompt, provider, byokKey, sectionId } = req.body;
     const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
     const activeModel = process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
 
@@ -38,7 +38,8 @@ export const aiController = {
         { provider, byokKey },
         (chunk) => {
           res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
-        }
+        },
+        sectionId
       );
 
       res.write(`data: ${JSON.stringify({ done: true, updatedPortfolio })}\n\n`);
@@ -59,7 +60,7 @@ export const aiController = {
         status: 'success',
       });
     } catch (err: any) {
-      res.write(`data: ${JSON.stringify({ error: err.message || 'AI generation failed' })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: err instanceof SecurityError ? err.message : 'AI generation failed. Please retry.' })}\n\n`);
       res.end();
 
       aiUsageService.recordUsage({
@@ -123,7 +124,7 @@ export const aiController = {
         durationMs: Date.now() - startTime,
         status: 'error',
       });
-      return sendError(res, 'AI_GEN_FAILED', err.message || 'Failed to generate portfolio', 500);
+      return err instanceof SecurityError ? sendError(res, err.code, err.message, err.status) : sendError(res, 'AI_GEN_FAILED', 'Failed to generate portfolio. Please retry.', 500);
     }
   },
 
@@ -269,52 +270,4 @@ export const aiController = {
     }
   },
 
-  /**
-   * Chat directly with AI as the portfolio's digital twin / recruiter assistant
-   */
-  async chatWithPortfolio(req: Request, res: Response) {
-    const startTime = Date.now();
-    const userId = (req as any).auth?.userId || req.body.userId || null;
-    const { portfolio, messages, question, provider, apiKey, model } = req.body;
-    const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = model || process.env.NVIDIA_MODEL || 'meta/llama-3.2-11b-vision-instruct';
-
-    try {
-      if (!portfolio || !question) {
-        return sendError(res, 'BAD_REQUEST', 'Portfolio data and question are required', 400);
-      }
-
-      const reply = await chatWithPortfolioAi(portfolio, messages || [], question, {
-        provider,
-        apiKey,
-        model,
-      });
-
-      const promptTok = estimateTokens(question) + estimateTokens(JSON.stringify(messages || []));
-      const compTok = estimateTokens(reply);
-      aiUsageService.recordUsage({
-        userId,
-        operation: 'portfolio-chat',
-        provider: activeProvider,
-        model: activeModel,
-        promptTokens: promptTok,
-        completionTokens: compTok,
-        totalTokens: promptTok + compTok,
-        durationMs: Date.now() - startTime,
-        status: 'success',
-      });
-
-      return sendSuccess(res, { reply }, 'AI response generated');
-    } catch (err: any) {
-      aiUsageService.recordUsage({
-        userId,
-        operation: 'portfolio-chat',
-        provider: activeProvider,
-        model: activeModel,
-        durationMs: Date.now() - startTime,
-        status: 'error',
-      });
-      return sendError(res, 'PORTFOLIO_CHAT_FAILED', err.message || 'Failed to chat with portfolio AI', 500);
-    }
-  },
 };

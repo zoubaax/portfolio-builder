@@ -8,6 +8,8 @@ import { usePortfolio } from '../../../context/PortfolioContext';
 import { AdityaDevOpsSkills } from './AdityaDevOpsSkills';
 
 export const SkillsSection = ({ data, variant = 'category-cards', sectionId }) => {
+  const { isMobileViewport, isEditMode, setViewMode } = usePortfolio();
+
       if (variant === 'midnight-code') {
     return <MidnightCodeSkills data={data} sectionId={sectionId} />;
   }
@@ -23,7 +25,6 @@ export const SkillsSection = ({ data, variant = 'category-cards', sectionId }) =
   if (variant === 'devops-architect') {
     return <AdityaDevOpsSkills data={data} sectionId={sectionId} />;
   }
-  const { isMobileViewport, isEditMode, setViewMode } = usePortfolio();
   const { heading, subheading, categories = [] } = data || {};
 
   return (

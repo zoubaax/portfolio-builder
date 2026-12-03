@@ -6,19 +6,13 @@ import { usePortfolio } from '../../../context/PortfolioContext';
  * Exact replica of Aditya Seth's About Me section with dual-column bio, circular photo, and 4 Stat cards
  */
 export const AdityaDevOpsAbout = ({ data, sectionId }) => {
-  const { updateSectionField, isMobileViewport, effectiveAvatar, githubUsername } = usePortfolio();
+  const { updateSectionField, isMobileViewport } = usePortfolio();
   const { heading, subheading, bio, stats, avatar } = data || {};
 
-  const displayAvatar = avatar || effectiveAvatar || (githubUsername ? `https://github.com/${githubUsername}.png` : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80');
+  const displayAvatar = avatar || '';
 
-  const defaultStats = [
-    { value: '5+', label: 'Years Experience' },
-    { value: '30+', label: 'Projects Shipped' },
-    { value: '100%', label: 'Commitment' },
-    { value: '99.9%', label: 'Infrastructure Uptime' }
-  ];
 
-  const currentStats = (stats && stats.length > 0) ? stats : defaultStats;
+  const currentStats = Array.isArray(stats) ? stats : [];
 
   const handleBioChange = (newText, index) => {
     if (Array.isArray(bio)) {
@@ -76,7 +70,7 @@ export const AdityaDevOpsAbout = ({ data, sectionId }) => {
             ) : (
               <EditableText
                 as="p"
-                value={bio || "Driven by an endless curiosity for building reliable, high-performance systems and intuitive digital experiences. Passionate about modern architecture, cloud technologies, and continuous engineering."}
+                value={bio || ''}
                 onSave={(val) => updateSectionField(sectionId, 'bio', val)}
                 className="block"
               />
@@ -92,11 +86,11 @@ export const AdityaDevOpsAbout = ({ data, sectionId }) => {
               style={{ background: 'linear-gradient(45deg, #039be5, #38bdf8)' }}
             />
             <div className="relative w-44 h-44 sm:w-52 sm:h-52 rounded-full overflow-hidden border-2 border-sky-400/30 p-1 bg-slate-900 shadow-2xl">
-              <img 
+              {displayAvatar && (<img
                 src={displayAvatar} 
                 alt="Profile" 
                 className="w-full h-full object-cover rounded-full"
-              />
+              />)}
             </div>
           </div>
         </div>

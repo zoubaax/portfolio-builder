@@ -1,3 +1,5 @@
+import { builderContext, stripPortfolioSecrets } from '../../../shared/portfolioSecurity.js';
+import { chatbotSettingsService } from './chatbotSettingsService.js';
 import { db } from '../db/index.js';
 import { portfolios, portfolioVersions, users } from '../db/schema.js';
 import { eq, and, desc, sql } from 'drizzle-orm';
@@ -6,12 +8,7 @@ import { eq, and, desc, sql } from 'drizzle-orm';
  * Strips secret API keys and private fields from portfolio schemas before public distribution
  */
 export function sanitizePublicSchema(schema: any): any {
-  if (!schema || typeof schema !== 'object') return schema;
-  const copy = JSON.parse(JSON.stringify(schema));
-  if (copy.aiChatbot && copy.aiChatbot.apiKey) {
-    delete copy.aiChatbot.apiKey;
-  }
-  return copy;
+  return stripPortfolioSecrets(schema);
 }
 
 /**
@@ -51,7 +48,8 @@ export const portfolioService = {
       .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, userId)))
       .limit(1);
 
-    return results[0] || null;
+    if (!results[0]) return null;
+    return { ...results[0], schemaData: { ...builderContext(results[0].schemaData) as object, aiChatbot: await chatbotSettingsService.getSafe(portfolioId, userId) }, chatHistory: stripPortfolioSecrets(results[0].chatHistory) };
   },
 
   /**
@@ -61,6 +59,7 @@ export const portfolioService = {
     const results = await db
       .select({
         id: portfolios.id,
+        userId: portfolios.userId,
         subdomainSlug: portfolios.subdomainSlug,
         title: portfolios.title,
         schemaData: portfolios.schemaData,
@@ -73,10 +72,9 @@ export const portfolioService = {
 
     if (!results[0]) return null;
 
-    return {
-      ...results[0],
-      schemaData: sanitizePublicSchema(results[0].schemaData),
-    };
+    const { userId, ...published } = results[0];
+    const config = await chatbotSettingsService.getSafe(published.id, userId);
+    return { ...published, schemaData: { ...builderContext(published.schemaData) as object, aiChatbot: { enabled: config.enabled } } };
   },
 
   /**
@@ -105,8 +103,8 @@ export const portfolioService = {
         userId,
         subdomainSlug: data.subdomainSlug.toLowerCase().trim(),
         title: data.title,
-        schemaData: data.schemaData,
-        chatHistory: data.chatHistory ?? [],
+        schemaData: builderContext(data.schemaData),
+        chatHistory: stripPortfolioSecrets(data.chatHistory ?? []),
         version: 1,
       })
       .returning();
@@ -116,11 +114,11 @@ export const portfolioService = {
       id: `ver_${Date.now()}`,
       portfolioId: newPortfolio.id,
       userId,
-      snapshotData: data.schemaData,
+      snapshotData: builderContext(data.schemaData),
       promptNote: 'Initial Creation',
     });
 
-    return newPortfolio;
+    return { ...newPortfolio, schemaData: builderContext(newPortfolio.schemaData) };
   },
 
   /**
@@ -141,10 +139,10 @@ export const portfolioService = {
     const [updated] = await db
       .update(portfolios)
       .set({
-        schemaData: data.schemaData ?? existing.schemaData,
+        schemaData: builderContext(data.schemaData ?? existing.schemaData),
         title: data.title ?? existing.title,
         subdomainSlug: data.subdomainSlug ? data.subdomainSlug.toLowerCase().trim() : existing.subdomainSlug,
-        chatHistory: data.chatHistory !== undefined ? data.chatHistory : existing.chatHistory,
+        chatHistory: stripPortfolioSecrets(data.chatHistory !== undefined ? data.chatHistory : existing.chatHistory),
         isPublished: data.isPublished ?? existing.isPublished,
         publishedAt: data.isPublished ? new Date() : existing.publishedAt,
         version: nextVersion,
@@ -159,23 +157,24 @@ export const portfolioService = {
         id: `ver_${Date.now()}`,
         portfolioId,
         userId,
-        snapshotData: data.schemaData,
+        snapshotData: builderContext(data.schemaData),
         promptNote: data.promptNote || `Revision v${nextVersion}`,
       });
     }
 
-    return updated;
+    return { ...updated, schemaData: { ...builderContext(updated.schemaData) as object, aiChatbot: await chatbotSettingsService.getSafe(portfolioId, userId) } };
   },
 
   /**
    * Retrieve version history for rollback drawer
    */
   async getVersions(portfolioId: string, userId: string) {
-    return await db
+    const versions = await db
       .select()
       .from(portfolioVersions)
       .where(and(eq(portfolioVersions.portfolioId, portfolioId), eq(portfolioVersions.userId, userId)))
       .orderBy(desc(portfolioVersions.createdAt));
+    return versions.map(version => ({ ...version, snapshotData: builderContext(version.snapshotData) }));
   },
 
   /**
@@ -185,7 +184,7 @@ export const portfolioService = {
     const versionResults = await db
       .select()
       .from(portfolioVersions)
-      .where(and(eq(portfolioVersions.id, versionId), eq(portfolioVersions.userId, userId)))
+      .where(and(eq(portfolioVersions.id, versionId), eq(portfolioVersions.portfolioId, portfolioId), eq(portfolioVersions.userId, userId)))
       .limit(1);
 
     const versionRecord = versionResults[0];
@@ -206,6 +205,6 @@ export const portfolioService = {
       .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, userId)))
       .returning();
 
-    return results[0] || null;
+    return results[0] ? { ...results[0], schemaData: builderContext(results[0].schemaData), chatHistory: stripPortfolioSecrets(results[0].chatHistory) } : null;
   },
 };

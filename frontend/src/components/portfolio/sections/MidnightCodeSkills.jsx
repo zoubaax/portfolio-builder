@@ -1,29 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const MidnightCodeSkills = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport, setViewMode } = usePortfolio();
-  const fallbackCategories = [
-  {
-    "name": "Core Stack",
-    "skills": [
-      "React",
-      "TypeScript",
-      "Node.js",
-      "Python"
-    ]
-  }
-];
-  const categories = (Array.isArray(data?.categories) && data.categories.length > 0)
+  const { isMobileViewport } = usePortfolio();
+
+  const categories = (Array.isArray(data?.categories))
     ? data.categories
     : (Array.isArray(data?.skills) && data.skills.length > 0
         ? [{ name: "Technologies", skills: data.skills }]
-        : fallbackCategories);
+        : []);
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6 md:px-12'} overflow-hidden max-w-full mb-16 scroll-mt-16 md:mb-24 lg:mb-36 lg:scroll-mt-24`} id={sectionId} aria-label="Skills & Technologies">
       <div className="sticky top-0 z-20 -mx-6 mb-4 w-screen bg-slate-900/75 px-6 py-5 backdrop-blur md:-mx-12 md:px-12 lg:sr-only lg:relative lg:top-auto lg:mx-auto lg:w-full lg:px-0 lg:py-0 lg:opacity-0">

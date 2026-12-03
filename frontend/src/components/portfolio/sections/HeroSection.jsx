@@ -2,7 +2,7 @@ import { MidnightCodeHero } from './MidnightCodeHero';
 import { GalacticNoirHero } from './GalacticNoirHero';
 import { ModernFullstackHero } from './ModernFullstackHero';
 import React, { useState } from 'react';
-import { ArrowUpRight, Terminal, Sparkles, Mail } from 'lucide-react';
+import { ArrowUpRight, Terminal, Sparkles } from 'lucide-react';
 import { getSocialIcon } from '../../common/BrandIcons';
 import { EditableText } from '../../common/EditableText';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
@@ -12,16 +12,13 @@ import { RiCameraLine, RiAddLine } from 'react-icons/ri';
 import { AdityaDevOpsHero } from './AdityaDevOpsHero';
 
 export const HeroSection = ({ data, variant = 'split-portrait', sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport, effectiveAvatar, githubUsername } = usePortfolio();
+  const { updateSectionField, isEditMode, isMobileViewport, githubUsername } = usePortfolio();
   const { badge, name, title, tagline, avatar, primaryCta, secondaryCta, socials } = data || {};
   const [isImagePickerOpen, setIsImagePickerOpen] = useState(false);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
 
-  // Automatically prefer user profile/GitHub avatar over generic Unsplash placeholder
-  const isUnsplash = !avatar || avatar.includes('unsplash.com');
-  const displayAvatar = isUnsplash
-    ? (effectiveAvatar || (githubUsername ? `https://github.com/${githubUsername}.png` : ''))
-    : avatar;
+  // Render only the image saved in this portfolio.
+  const displayAvatar = avatar || '';
 
   // 1. Split Portrait Variant
       if (variant === 'midnight-code') {
@@ -179,9 +176,9 @@ export const HeroSection = ({ data, variant = 'split-portrait', sectionId }) => 
                   borderColor: 'var(--theme-border)'
                 }}
               >
-                <img src={displayAvatar}
+                {displayAvatar && (<img src={displayAvatar}
                      alt={name}
-                     className="w-full h-full object-cover rounded-2xl filter saturate-[1.05] contrast-[1.02]" />
+                     className="w-full h-full object-cover rounded-2xl filter saturate-[1.05] contrast-[1.02]" />)}
 
                 {isEditMode && (
                   <div className="absolute inset-2 rounded-2xl bg-black/60 backdrop-blur-xs opacity-0 group-hover/avatar:opacity-100 flex flex-col items-center justify-center text-white gap-2 transition-all">
@@ -254,12 +251,12 @@ export const HeroSection = ({ data, variant = 'split-portrait', sectionId }) => 
                 className="relative group/avatar cursor-pointer inline-block shrink-0"
                 onClick={() => isEditMode && setIsImagePickerOpen(true)}
               >
-                <img
+                {displayAvatar && (<img
                   src={displayAvatar}
                   alt={name}
                   className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover border-2 shadow-md filter saturate-[1.05]"
                   style={{ borderColor: 'var(--theme-accent)' }}
-                />
+                />)}
                 {isEditMode && (
                   <div className="absolute inset-0 rounded-xl bg-black/60 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center text-white transition-opacity z-20">
                     <RiCameraLine className="w-5 h-5 text-white" />
@@ -384,12 +381,12 @@ export const HeroSection = ({ data, variant = 'split-portrait', sectionId }) => 
           className="relative group/avatar cursor-pointer inline-block"
           onClick={() => isEditMode && setIsImagePickerOpen(true)}
         >
-          <img
+          {displayAvatar && (<img
             src={displayAvatar}
             alt={name}
             className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 shadow-xl filter saturate-[1.05] transition-all duration-300 group-hover/avatar:scale-105"
             style={{ borderColor: 'var(--theme-accent)' }}
-          />
+          />)}
           {isEditMode && (
             <div className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center text-white transition-opacity z-20">
               <RiCameraLine className="w-6 h-6 text-white" />

@@ -1,41 +1,15 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || (import.meta.env.DEV ? 'http://localhost:5050' : '');
 
-/**
- * Ask the digital twin / AI avatar a question about the portfolio
- * Uses backend's OpenAI GPT-4o-mini integration
- *
- * @param {object} portfolio - Complete portfolio JSON schema
- * @param {Array<{role: string, content: string}>} messages - Prior chat history
- * @param {string} question - New question from visitor/recruiter
- * @returns {Promise<string>} - AI response
- */
-export async function askPortfolioAi(portfolio, messages, question) {
-  try {
-    const botConfig = portfolio?.aiChatbot || {};
-
-    const res = await fetch(`${API_BASE_URL}/api/v1/ai/portfolio-chat`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        portfolio,
-        messages,
-        question,
-        provider: botConfig.provider || 'openai',
-        apiKey: botConfig.apiKey || undefined,
-        model: botConfig.model || undefined,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data?.error?.message || 'Erreur lors de la réponse IA');
-    }
-
-    return data.data.reply;
-  } catch (error) {
-    console.error('Error contacting Portfolio AI:', error);
-    throw error;
-  }
+/** Submit only an identifier; the server resolves content and private credentials. */
+export async function askPortfolioAi(portfolioId, messages, question, getAuthHeaders) {
+  if (!portfolioId) throw new Error('Enregistrez le portfolio avant de tester son assistant.');
+  const endpoint = getAuthHeaders ? 'portfolio-chat-preview' : 'portfolio-chat';
+  const response = await fetch(`${API_BASE_URL}/api/v1/ai/${endpoint}`, {
+    method: 'POST',
+    headers: getAuthHeaders ? await getAuthHeaders() : { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ portfolioId, messages: messages.filter(m => ['user', 'assistant'].includes(m.role)).map(({ role, content }) => ({ role, content })), question }),
+  });
+  const result = await response.json();
+  if (!response.ok || !result.success) throw new Error(result.error?.message || 'Erreur lors de la réponse IA');
+  return result.data.reply;
 }

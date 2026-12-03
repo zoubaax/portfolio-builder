@@ -8,6 +8,8 @@ import { usePortfolio } from '../../../context/PortfolioContext';
 import { AdityaDevOpsExperience } from './AdityaDevOpsExperience';
 
 export const ExperienceSection = ({ data, variant = 'timeline', sectionId }) => {
+  const { updateSectionField } = usePortfolio();
+
       if (variant === 'midnight-code') {
     return <MidnightCodeExperience data={data} sectionId={sectionId} />;
   }
@@ -23,7 +25,6 @@ export const ExperienceSection = ({ data, variant = 'timeline', sectionId }) => 
   if (variant === 'devops-architect') {
     return <AdityaDevOpsExperience data={data} sectionId={sectionId} />;
   }
-  const { updateSectionField } = usePortfolio();
   const { heading, subheading, items = [] } = data || {};
 
   const handleItemUpdate = (itemIndex, field, newVal) => {

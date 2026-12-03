@@ -2,8 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   THEME_PRESETS,
   createFreshPortfolio,
-  MOCK_DEVELOPER_PORTFOLIO,
-  MOCK_DESIGNER_PORTFOLIO,
+  GLOBAL_TEMPLATES,
 } from './portfolio';
 
 describe('Portfolio Schema & Presets', () => {
@@ -47,14 +46,38 @@ describe('Portfolio Schema & Presets', () => {
       const fresh = createFreshPortfolio();
       expect(fresh.meta.title).toBeDefined();
       const hero = fresh.sections.find((s) => s.type === 'hero');
-      expect(hero.data.name).toBe('Mon Portfolio');
+      expect(hero.data.name).toBe('');
+      expect(hero.data.title).toBe('');
+      expect(hero.data.socials).toEqual([]);
     });
   });
 
-  describe('Mock Presets', () => {
-    it('exports developer and designer sample portfolios', () => {
-      expect(MOCK_DEVELOPER_PORTFOLIO.sections.length).toBeGreaterThan(0);
-      expect(MOCK_DESIGNER_PORTFOLIO.sections.length).toBeGreaterThan(0);
+  describe('Presentation presets', () => {
+    it('keeps templates as presentation settings without personal content', () => {
+      expect(GLOBAL_TEMPLATES.length).toBeGreaterThan(0);
+      GLOBAL_TEMPLATES.forEach(template => expect(template).not.toHaveProperty('sections'));
     });
+  });
+
+  it('starts without invented skills, employment, metrics, contacts, or availability', () => {
+    const fresh = createFreshPortfolio('أمينة بن علي');
+    const data = Object.fromEntries(fresh.sections.map(section => [section.type, section.data]));
+    expect(data.hero.name).toBe('أمينة بن علي');
+    expect(data.hero.badge).toBe('');
+    expect(data.about).toMatchObject({ bio: [], stats: [], location: '' });
+    expect(data.skills.categories).toEqual([]);
+    expect(data.experience.items).toEqual([]);
+    expect(data.contact.email).toBe('');
+    expect(data.contact.location).toBe('');
+  });
+
+  it('isolates the theme and content of independent drafts', () => {
+    const one = createFreshPortfolio();
+    const two = createFreshPortfolio();
+    one.theme.palette.bg = 'changed';
+    one.sections[0].data.name = 'changed';
+    expect(two.theme.palette.bg).not.toBe('changed');
+    expect(THEME_PRESETS['cyber-dark'].palette.bg).not.toBe('changed');
+    expect(two.sections[0].data.name).toBe('');
   });
 });

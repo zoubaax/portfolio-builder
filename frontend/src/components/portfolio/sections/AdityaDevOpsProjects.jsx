@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowUpRight, ExternalLink, Sparkles } from 'lucide-react';
+import { ExternalLink, Sparkles } from 'lucide-react';
 import { GithubIcon } from '../../common/BrandIcons';
 import { EditableText } from '../../common/EditableText';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
@@ -12,7 +12,7 @@ import { usePortfolio } from '../../../context/PortfolioContext';
 export const AdityaDevOpsProjects = ({ data, sectionId }) => {
   const { updateSectionField, isMobileViewport, isEditMode, setViewMode } = usePortfolio();
   const { heading, subheading } = data || {};
-  const projects = (data?.projects && Array.isArray(data.projects) && data.projects.length > 0)
+  const projects = (Array.isArray(data?.projects))
     ? data.projects
     : (Array.isArray(data?.items) ? data.items : []);
   const [activeImageModalIdx, setActiveImageModalIdx] = useState(null);
@@ -82,11 +82,11 @@ export const AdityaDevOpsProjects = ({ data, sectionId }) => {
               >
                 {/* Image Banner with Hover Overlay */}
                 <div className="relative aspect-video w-full overflow-hidden bg-slate-900 border-b border-white/5">
-                  <img
-                    src={project.image || `https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&auto=format&fit=crop&q=80`}
+                  {project.image && (<img
+                    src={project.image || undefined}
                     alt={project.title}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
+                  />)}
                   <div className="absolute inset-0 bg-linear-to-t from-slate-950/90 via-slate-950/40 to-transparent flex flex-col justify-end p-4">
                     <h3 className="text-lg font-bold text-white tracking-tight leading-snug">
                       <EditableText

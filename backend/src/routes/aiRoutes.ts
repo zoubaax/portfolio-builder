@@ -1,9 +1,12 @@
 import { Router } from 'express';
 import { aiController } from '../controllers/aiController.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireVerifiedAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+
+import { portfolioChatSchema } from '../schemas/chatbot.js';
+import { chatbotController } from '../controllers/chatbotController.js';
 
 const router = Router();
 
@@ -41,6 +44,7 @@ const publicChatLimiter = rateLimit({
 const streamChatSchema = z.object({
   portfolio: z.record(z.any()),
   prompt: z.string().min(1).max(5000),
+  sectionId: z.string().min(1).max(100).optional(),
   provider: z.enum(['groq', 'mistral', 'nvidia', 'byok']).optional(),
   byokKey: z.string().max(256).optional(),
 });
@@ -76,23 +80,6 @@ const suggestPalettesSchema = z.object({
   byokKey: z.string().max(256).optional(),
 });
 
-const portfolioChatSchema = z.object({
-  portfolio: z.record(z.any()),
-  messages: z
-    .array(
-      z.object({
-        role: z.enum(['user', 'assistant', 'system']),
-        content: z.string().max(3000),
-      })
-    )
-    .max(50)
-    .optional(),
-  question: z.string().min(1).max(1000),
-  provider: z.enum(['openai', 'gemini', 'groq', 'nvidia', 'byok']).optional(),
-  apiKey: z.string().max(256).optional(),
-  model: z.string().max(100).optional(),
-});
-
 // Authenticated Studio AI Routes
 router.post('/stream-chat', requireAuth, aiLimiter, validateBody(streamChatSchema), aiController.streamChat);
 router.post('/generate', requireAuth, aiLimiter, validateBody(generateSchema), aiController.generateInitial);
@@ -101,6 +88,8 @@ router.post('/summarize-project', requireAuth, aiLimiter, validateBody(summarize
 router.post('/suggest-palettes', requireAuth, aiLimiter, validateBody(suggestPalettesSchema), aiController.suggestPalettes);
 
 // Public Visitor Chatbot Route (Strictly rate-limited & model-sandboxed)
-router.post('/portfolio-chat', publicChatLimiter, validateBody(portfolioChatSchema), aiController.chatWithPortfolio);
+router.post('/portfolio-chat', publicChatLimiter, validateBody(portfolioChatSchema), chatbotController.publicChat);
+
+router.post('/portfolio-chat-preview', requireVerifiedAuth, aiLimiter, validateBody(portfolioChatSchema), chatbotController.previewChat);
 
 export default router;

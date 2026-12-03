@@ -2,7 +2,7 @@ import { MidnightCodeProjects } from './MidnightCodeProjects';
 import { GalacticNoirProjects } from './GalacticNoirProjects';
 import { ModernFullstackProjects } from './ModernFullstackProjects';
 import React, { useState } from 'react';
-import { ArrowUpRight, ExternalLink } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { GithubIcon } from '../../common/BrandIcons';
 import { EditableText } from '../../common/EditableText';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
@@ -11,6 +11,9 @@ import { RiCameraLine } from 'react-icons/ri';
 import { AdityaDevOpsProjects } from './AdityaDevOpsProjects';
 
 export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => {
+  const { updateSectionField, isEditMode, isMobileViewport, setViewMode } = usePortfolio();
+  const [activeImageModalIdx, setActiveImageModalIdx] = useState(null);
+
       if (variant === 'midnight-code') {
     return <MidnightCodeProjects data={data} sectionId={sectionId} />;
   }
@@ -26,12 +29,10 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
   if (variant === 'devops-architect') {
     return <AdityaDevOpsProjects data={data} sectionId={sectionId} />;
   }
-  const { updateSectionField, isEditMode, isMobileViewport, setViewMode } = usePortfolio();
   const { heading, subheading } = data || {};
-  const projects = (data?.projects && Array.isArray(data.projects) && data.projects.length > 0)
+  const projects = (Array.isArray(data?.projects))
     ? data.projects
     : (Array.isArray(data?.items) ? data.items : []);
-  const [activeImageModalIdx, setActiveImageModalIdx] = useState(null);
 
   const activeVariant = ['bento-grid', 'card-grid', 'minimal-list'].includes(variant)
     ? variant

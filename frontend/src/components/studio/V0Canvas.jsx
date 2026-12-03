@@ -1,3 +1,4 @@
+import { saveChatbotSettings } from '../../services/chatbotSettingsService';
 import React, { useState, useRef, useEffect } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { PortfolioRenderer } from '../portfolio/PortfolioRenderer';
@@ -50,6 +51,8 @@ const QUICK_ACCENT_COLORS = [
 export const V0Canvas = () => {
   const {
     portfolio,
+    portfolioId,
+    getAuthHeaders,
     setPortfolio,
     deviceView,
     setDeviceView,
@@ -612,7 +615,7 @@ export const V0Canvas = () => {
                         </div>
 
                         {/* 2. Floating AI Chatbot Widget - Strictly INSIDE the screen, pinned at bottom-right, fixed across all sections */}
-                        <PortfolioChatWidget portfolio={portfolio} isAbsolute={true} />
+                        <PortfolioChatWidget portfolio={portfolio} portfolioId={portfolioId} getAuthHeaders={getAuthHeaders} isAbsolute={true} />
                       </div>
 
                       {/* Home Indicator */}
@@ -784,7 +787,8 @@ export const V0Canvas = () => {
         isOpen={isAiBotModalOpen}
         onClose={() => setIsAiBotModalOpen(false)}
         portfolio={portfolio}
-        onSave={(updatedConfig) => {
+        onSave={async (input) => {
+          const updatedConfig = await saveChatbotSettings(portfolioId, input, getAuthHeaders);
           setPortfolio((prev) => ({
             ...prev,
             aiChatbot: updatedConfig,

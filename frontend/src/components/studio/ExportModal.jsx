@@ -1,3 +1,5 @@
+import { useGithubOAuth } from '../../hooks/useGithubOAuth';
+import { clearLegacyCredentials } from '../../utils/credentialStorage';
 import React, { useState, useMemo, useEffect } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { useUser } from '@clerk/react';
@@ -40,7 +42,7 @@ export const ExportModal = ({ isOpen, onClose }) => {
   // GitHub Connection State & PAT Fallback
   const [ghStatus, setGhStatus] = useState({ connected: false, username: null, avatarUrl: null });
   const [isCheckingGh, setIsCheckingGh] = useState(false);
-  const [patToken, setPatToken] = useState(() => localStorage.getItem('gh_export_pat') || '');
+  const [patToken, setPatToken] = useState('');
   const [showPatInput, setShowPatInput] = useState(false);
 
   // Fetch verified status from backend Neon DB
@@ -83,28 +85,12 @@ export const ExportModal = ({ isOpen, onClose }) => {
     return () => window.removeEventListener('focus', onFocus);
   }, [isOpen]);
 
-  // Handle OAuth Popup
-  const handleConnectOAuth = () => {
-    const uid = user?.id || '';
-    if (!uid) return;
-    window.open(
-      `${API_BASE_URL}/api/v1/github/authorize?userId=${encodeURIComponent(uid)}`,
-      'github_oauth_popup',
-      'width=600,height=720,status=no,resizable=yes'
-    );
+  const handleConnectOAuth = useGithubOAuth(resolveHeaders, checkGithubStatus, (message) => setPushError(message));
 
-    const handleMessage = (event) => {
-      if (event.data?.type === 'GITHUB_OAUTH_SUCCESS') {
-        if (event.data.token) {
-          localStorage.setItem('gh_export_token', event.data.token);
-        }
-        checkGithubStatus();
-        window.removeEventListener('message', handleMessage);
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-  };
+  useEffect(() => {
+    try { clearLegacyCredentials(localStorage); } catch { /* Browser storage may be unavailable. */ }
+    if (!isOpen) setPatToken('');
+  }, [isOpen]);
 
   // Handle Disconnect
   const handleDisconnect = async () => {
@@ -177,7 +163,7 @@ export const ExportModal = ({ isOpen, onClose }) => {
     e.preventDefault();
     if (!repoName.trim()) return;
 
-    const effectiveToken = (patToken && patToken.trim()) || localStorage.getItem('gh_export_token') || undefined;
+    const effectiveToken = (patToken && patToken.trim()) || undefined;
 
     if (!ghStatus.connected && !effectiveToken) {
       setPushError('Veuillez d\'abord lier votre compte GitHub via OAuth ou renseigner un Personal Access Token ci-dessus.');
@@ -217,6 +203,7 @@ export const ExportModal = ({ isOpen, onClose }) => {
 
       setPushStatus('done');
       setCreatedRepoUrl(json.data.repoUrl);
+      setPatToken('');
     } catch (err) {
       console.error('GitHub push error:', err);
       setPushError(err.message || 'Une erreur est survenue lors de l\'exportation vers GitHub');
@@ -460,7 +447,6 @@ export const ExportModal = ({ isOpen, onClose }) => {
                         value={patToken}
                         onChange={(e) => {
                           setPatToken(e.target.value);
-                          localStorage.setItem('gh_export_pat', e.target.value.trim());
                         }}
                         placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                         className="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white outline-none focus:border-zinc-400 font-mono"

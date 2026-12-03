@@ -1,0 +1,40 @@
+import { builderContext, stripPortfolioSecrets } from '../../../shared/portfolioSecurity';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5050' : '');
+
+export async function requestBuilderEdit({ portfolio, prompt, sectionId, getAuthHeaders, onChunk = () => {} }) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/ai/stream-chat`, {
+    method: 'POST', headers: await getAuthHeaders(),
+    body: JSON.stringify({ portfolio: builderContext(portfolio), prompt, ...(sectionId ? { sectionId } : {}) }),
+  });
+  if (!response.ok || !response.body) throw new Error('The builder is unavailable. Please retry.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result;
+  const processLine = line => {
+    if (!line.startsWith('data:')) return;
+    let event;
+    try { event = JSON.parse(line.slice(5).trim()); }
+    catch { throw new Error('The builder returned an unreadable response.'); }
+    if (event.error) throw new Error(event.error);
+    if (typeof event.chunk === 'string') onChunk(event.chunk);
+    if (event.done) {
+      if (!event.updatedPortfolio?.meta || !event.updatedPortfolio?.theme || !Array.isArray(event.updatedPortfolio?.sections)) throw new Error('The builder returned an invalid portfolio.');
+      result = builderContext(event.updatedPortfolio);
+    }
+  };
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      lines.forEach(line => processLine(line.trim()));
+      if (done) break;
+    }
+    if (buffer.trim()) processLine(buffer.trim());
+    if (!result) throw new Error('Generation ended before a valid update was received.');
+    return { ...result, ...(portfolio.aiChatbot ? { aiChatbot: stripPortfolioSecrets(portfolio.aiChatbot) } : {}) };
+  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+}

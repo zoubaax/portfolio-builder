@@ -39,15 +39,25 @@ describe('Auth Middleware: requireAuth', () => {
     expect(res.status).not.toHaveBeenCalled();
   });
 
-  it('uses development fallback when in development environment without token', () => {
+  it('rejects caller-supplied identity in development without a Clerk session', () => {
     vi.mocked(clerkExpress.getAuth).mockReturnValue(null as any);
     process.env.NODE_ENV = 'development';
     const { req, res, next } = createMocks({ 'x-user-id': 'custom_dev_user' });
 
     requireAuth(req, res, next);
 
-    expect(req.auth?.userId).toBe('custom_dev_user');
-    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.auth).toBeUndefined();
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
+  });
+
+  it('fails closed when Clerk verification throws, even in development', () => {
+    vi.mocked(clerkExpress.getAuth).mockImplementationOnce(() => { throw new Error('Invalid session'); });
+    process.env.NODE_ENV = 'development';
+    const { req, res, next } = createMocks({ 'x-user-id': 'victim' });
+    requireAuth(req, res, next);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(401);
   });
 
   it('rejects request with 401 UNAUTHORIZED in production when no session exists', () => {

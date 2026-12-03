@@ -254,9 +254,9 @@ export async function summarizeProjectAi({ name, owner, language, topics = [], r
   const cleanTitle = name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   return {
     title: cleanTitle,
-    description: rawDescription || 'Projet open-source certifié GitHub.',
+    description: rawDescription || '',
     tags: [language, ...topics].filter(Boolean).slice(0, 4),
-    metrics: 'Architecture Modulaire • Open-Source',
+    metrics: '',
   };
 }
 

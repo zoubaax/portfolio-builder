@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
-import { TEMPLATE_MOCKS } from '../../types/portfolio';
+import { THEME_PRESETS } from '../../types/portfolio';
+import { applyPortfolioTemplate } from '../../utils/portfolioDefaults';
 import { PortfolioRenderer } from '../portfolio/PortfolioRenderer';
 import {
   RiLayoutMasonryLine,
@@ -40,7 +41,8 @@ export const TemplatesTab = ({ onApplyComplete }) => {
     }
   };
 
-  const selectedMock = previewTemplateId ? TEMPLATE_MOCKS[previewTemplateId] : null;
+  const selectedTemplate = globalTemplates.find(template => template.id === previewTemplateId);
+  const templatePreview = selectedTemplate ? applyPortfolioTemplate(portfolio, selectedTemplate, THEME_PRESETS[selectedTemplate.themeId]) : null;
 
   return (
     <div className="w-full h-full flex flex-col bg-[#0b0f19] text-zinc-100 overflow-y-auto selection:bg-sky-500/30">
@@ -108,8 +110,8 @@ export const TemplatesTab = ({ onApplyComplete }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-12">
           {filteredTemplates.map((template) => {
             const isCurrent = currentThemeId === template.themeId;
-            const mock = TEMPLATE_MOCKS[template.id];
-            const heroData = mock?.sections?.find(s => s.type === 'hero')?.data || {};
+            const preview = applyPortfolioTemplate(portfolio, template, THEME_PRESETS[template.themeId]);
+            const heroData = preview?.sections?.find(s => s.type === 'hero')?.data || {};
 
             return (
               <div
@@ -161,103 +163,6 @@ export const TemplatesTab = ({ onApplyComplete }) => {
 
                   {/* Dedicated Realistic Template Miniature Render */}
                   <div className="relative z-10 flex-1 flex flex-col justify-center">
-                    {template.id === 'devops-architect' && (
-                      <div className="flex items-center gap-4 py-1">
-                        <div className="w-14 h-14 rounded-full border-2 border-sky-400 p-0.5 bg-slate-900 shrink-0 shadow-lg">
-                          <img 
-                            src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&h=150&q=80" 
-                            alt="Preview" 
-                            className="w-full h-full object-cover rounded-full" 
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <span className="text-[10px] font-mono text-sky-400 font-bold uppercase tracking-wider block">
-                            Hello, I am
-                          </span>
-                          <h4 className="text-lg font-black text-white leading-none">
-                            DevOps Engineer
-                          </h4>
-                          <div className="text-[11px] font-mono text-slate-300 flex items-center gap-1">
-                            <span>Cloud & Platform Architect</span>
-                            <span className="w-1.5 h-3 bg-sky-400 animate-pulse" />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {template.id === 'terminal-hacker' && (
-                      <div className="rounded-xl border border-emerald-500/30 bg-black/80 p-3 font-mono text-[11px] space-y-1.5 shadow-inner">
-                        <div className="flex items-center gap-1.5 pb-1 border-b border-white/5">
-                          <div className="w-2 h-2 rounded-full bg-rose-500" />
-                          <div className="w-2 h-2 rounded-full bg-amber-500" />
-                          <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                          <span className="text-[9px] text-zinc-500 ml-1">bash - cipher@cloud</span>
-                        </div>
-                        <div className="text-emerald-400">
-                          <span className="text-zinc-500">root@node:~$ </span>./deploy_mesh.sh
-                        </div>
-                        <div className="text-emerald-300 text-[10px] flex items-center gap-1">
-                          <span>✓ 18 microservices running</span>
-                          <span className="w-1.5 h-2.5 bg-emerald-400 animate-pulse" />
-                        </div>
-                      </div>
-                    )}
-
-                    {template.id === 'bento-violet' && (
-                      <div className="grid grid-cols-3 gap-2 py-1">
-                        <div className="col-span-2 rounded-xl p-2.5 bg-purple-950/40 border border-purple-500/30 space-y-1">
-                          <span className="text-[9px] text-purple-400 font-bold uppercase">SaaS Platform</span>
-                          <h4 className="text-sm font-bold text-white leading-tight">Sophia Chen</h4>
-                          <span className="text-[9px] text-zinc-400 block">AI Product Engineer</span>
-                        </div>
-                        <div className="rounded-xl p-2 bg-zinc-900/80 border border-white/10 flex flex-col justify-center items-center text-center">
-                          <span className="text-base font-black text-purple-400">99.9%</span>
-                          <span className="text-[8px] text-zinc-400">Reliability</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {template.id === 'cyber-slate' && (
-                      <div className="flex items-center gap-3.5 py-1">
-                        <div className="w-12 h-12 rounded-xl border border-indigo-500/30 bg-slate-900 p-0.5 shrink-0 overflow-hidden shadow-md">
-                          <img 
-                            src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&h=150&q=80" 
-                            alt="Alex" 
-                            className="w-full h-full object-cover rounded-lg" 
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="text-base font-bold text-white leading-none">Alex Vance</h4>
-                          <p className="text-[10px] text-indigo-400 font-medium">Senior Full-Stack & AI</p>
-                          <div className="flex gap-1">
-                            <span className="px-1.5 py-0.5 rounded text-[8px] font-mono bg-white/5 border border-white/10 text-zinc-300">React</span>
-                            <span className="px-1.5 py-0.5 rounded text-[8px] font-mono bg-white/5 border border-white/10 text-zinc-300">Docker</span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {template.id === 'superdesign-ember' && (
-                      <div className="rounded-xl p-3 bg-zinc-950 border border-orange-500/30 space-y-1.5 shadow-lg shadow-orange-500/5">
-                        <span className="text-[9px] font-mono text-orange-500 font-bold uppercase">Senior Lead</span>
-                        <h4 className="text-base font-black text-white leading-tight">Marcus Sterling</h4>
-                        <div className="flex gap-1.5 pt-0.5">
-                          <span className="px-2 py-0.5 rounded text-[9px] font-bold text-black bg-orange-500">View Work</span>
-                          <span className="px-2 py-0.5 rounded text-[9px] text-zinc-300 bg-white/5 border border-white/10">Architecture</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {template.id === 'editorial-ivory' && (
-                      <div className="rounded-xl p-3 bg-[#fbf9f5] border border-black/10 text-zinc-900 space-y-1 shadow-sm">
-                        <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest block">Consultant & Lead</span>
-                        <h4 className="text-base font-serif font-black tracking-tight text-zinc-900 leading-tight">Julian Croft</h4>
-                        <p className="text-[10px] font-serif text-zinc-600 italic">Writing software with clarity & restraint.</p>
-                      </div>
-                    )}
-
-                    {/* Universal Miniature Preview for modern-fullstack & any newly ingested template */}
-                    {!['devops-architect', 'terminal-hacker', 'bento-violet', 'cyber-slate', 'superdesign-ember', 'editorial-ivory'].includes(template.id) && (
                       <div className="rounded-xl p-3 bg-black/50 border border-white/10 backdrop-blur-md space-y-2 shadow-lg">
                         <div className="flex items-center justify-between">
                           <span
@@ -279,7 +184,7 @@ export const TemplatesTab = ({ onApplyComplete }) => {
                         <h4
                           className="text-base font-black text-white leading-tight truncate"
                           style={{
-                            fontFamily: mock?.theme?.typography?.headingFont || 'inherit'
+                            fontFamily: preview?.theme?.typography?.headingFont || 'inherit'
                           }}
                         >
                           {heroData.name || template.name}
@@ -304,7 +209,6 @@ export const TemplatesTab = ({ onApplyComplete }) => {
                           ))}
                         </div>
                       </div>
-                    )}
                   </div>
 
                   {/* Hover Overlay with "Voir en Plein Écran" CTA */}
@@ -395,7 +299,7 @@ export const TemplatesTab = ({ onApplyComplete }) => {
       {/* ========================================================================= */}
       {/* FULL-SCREEN LIVE INTERACTIVE PREVIEW MODAL                                */}
       {/* ========================================================================= */}
-      {previewTemplateId && selectedMock && (
+      {previewTemplateId && templatePreview && (
         <div className="fixed inset-0 z-50 bg-[#07090e] flex flex-col animate-in fade-in duration-200">
           {/* Top Control Bar */}
           <header className="h-16 px-6 bg-zinc-900/90 backdrop-blur-xl border-b border-zinc-800 flex items-center justify-between z-30 shrink-0">
@@ -483,7 +387,7 @@ export const TemplatesTab = ({ onApplyComplete }) => {
                   : 'max-w-6xl min-h-[900px]'
               }`}
             >
-              <PortfolioRenderer portfolio={selectedMock} isPreview={true} />
+              <PortfolioRenderer portfolio={templatePreview} isPreview={true} />
             </div>
           </div>
         </div>

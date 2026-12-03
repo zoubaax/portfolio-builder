@@ -1,26 +1,25 @@
+import { githubCredentialService } from '../services/githubCredentialService.js';
+import { SecurityError } from '../utils/securityConfig.js';
 import { Router, Request, Response } from 'express';
 import { getAuth } from '@clerk/express';
-import { requireAuth, AuthenticatedRequest } from '../middleware/auth.js';
+import { requireVerifiedAuth, AuthenticatedRequest } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { db } from '../db/index.js';
 import { users } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { sendSuccess, sendError } from '../utils/response.js';
 import {
-  createOAuthState,
-  verifyOAuthState,
-  encryptSecret,
   decryptSecret,
-  escapeHtml,
 } from '../utils/crypto.js';
 import { z } from 'zod';
+import rateLimit from 'express-rate-limit';
+import { githubOAuthController } from '../controllers/githubOAuthController.js';
 
 const router = Router();
-
-const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID || '';
-const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET || '';
-const BACKEND_URL = process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 5050}`;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const oauthLimiter = rateLimit({
+  windowMs: 15 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false,
+  message: { success: false, error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Too many GitHub authorization attempts. Please retry later.' } },
+});
 
 const exportRepoSchema = z.object({
   repoName: z.string().min(1).max(100).regex(/^[a-zA-Z0-9._-]+$/, 'Nom de dépôt invalide'),
@@ -30,248 +29,20 @@ const exportRepoSchema = z.object({
   personalAccessToken: z.string().max(256).optional(),
 });
 
-/**
- * 1. GET /api/v1/github/authorize
- * Initiates GitHub OAuth with cryptographically signed HMAC state parameter (OAuth CSRF defense)
- */
-router.get('/authorize', (req: Request, res: Response) => {
-  let userId = (req.query.userId as string) || '';
-
-  // Attempt to extract session from Clerk token if present
-  try {
-    const auth = getAuth(req);
-    if (auth?.userId) userId = auth.userId;
-  } catch (e) {}
-
-  if (!userId || userId === 'guest') {
-    return res.status(401).send(`
-      <!DOCTYPE html>
-      <html>
-        <body style="background: #090d16; color: #f87171; font-family: sans-serif; padding: 2rem; text-align: center;">
-          <h3>❌ Session requise</h3>
-          <p>Veuillez vous connecter avant d'associer un compte GitHub.</p>
-          <button onclick="window.close()" style="padding: 8px 16px; border-radius: 8px; background: #374151; color: white; border: none; cursor: pointer;">
-            Fermer
-          </button>
-        </body>
-      </html>
-    `);
-  }
-
-  const callbackUrl = `${BACKEND_URL}/api/v1/github/callback`;
-  const secureState = createOAuthState(userId);
-  const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&redirect_uri=${encodeURIComponent(
-    callbackUrl
-  )}&scope=read:user,repo&state=${encodeURIComponent(secureState)}`;
-
-  return res.redirect(githubAuthUrl);
-});
-
-/**
- * 2. GET /api/v1/github/callback
- * Exchanges code for access token, validates cryptographic state, stores encrypted token in DB
- */
-router.get('/callback', async (req: Request, res: Response) => {
-  const code = req.query.code as string;
-  const rawState = req.query.state as string;
-
-  if (!code) {
-    return res.status(400).send(`
-      <!DOCTYPE html>
-      <html>
-        <body style="background: #090d16; color: #f87171; font-family: sans-serif; padding: 2rem; text-align: center;">
-          <h3>❌ Code d'autorisation manquant</h3>
-          <button onclick="window.close()" style="padding: 8px 16px; border-radius: 8px; background: #374151; color: white; border: none; cursor: pointer;">
-            Fermer
-          </button>
-        </body>
-      </html>
-    `);
-  }
-
-  // Cryptographic State Verification (OAuth CSRF & State Tampering Prevention)
-  const verifiedState = verifyOAuthState(rawState);
-  if (!verifiedState || !verifiedState.userId || verifiedState.userId === 'guest') {
-    return res.status(403).send(`
-      <!DOCTYPE html>
-      <html>
-        <body style="background: #090d16; color: #f87171; font-family: sans-serif; padding: 2rem; text-align: center;">
-          <h3>❌ Échec de validation de sécurité (CSRF / État expiré)</h3>
-          <p>Le jeton de session OAuth est invalide ou a expiré. Veuillez relancer l'autorisation depuis Portfolify.</p>
-          <button onclick="window.close()" style="padding: 8px 16px; border-radius: 8px; background: #374151; color: white; border: none; cursor: pointer;">
-            Fermer
-          </button>
-        </body>
-      </html>
-    `);
-  }
-
-  const targetUserId = verifiedState.userId;
-
-  try {
-    // 1. Exchange code for access token
-    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        client_id: GITHUB_CLIENT_ID,
-        client_secret: GITHUB_CLIENT_SECRET,
-        code,
-      }),
-    });
-
-    const tokenData = (await tokenRes.json()) as any;
-    if (tokenData.error || !tokenData.access_token) {
-      throw new Error(tokenData.error_description || tokenData.error || 'Failed to obtain access token');
-    }
-
-    const accessToken = tokenData.access_token;
-
-    // 2. Fetch authenticated GitHub user profile
-    const profileRes = await fetch('https://api.github.com/user', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'User-Agent': 'Portfolify-Studio-App',
-        Accept: 'application/vnd.github.v3+json',
-      },
-    });
-
-    if (!profileRes.ok) {
-      throw new Error(`GitHub profile fetch failed: ${profileRes.statusText}`);
-    }
-
-    const profile = (await profileRes.json()) as any;
-    const githubUsername = String(profile.login || '');
-    const githubAvatarUrl = String(profile.avatar_url || '');
-
-    // 3. Encrypt and persist connection in Neon DB for this authenticated tenant
-    const encryptedToken = encryptSecret(accessToken);
-
-    try {
-      await db
-        .insert(users)
-        .values({
-          id: targetUserId,
-          email: `${targetUserId}@portfolify.dev`,
-          username: githubUsername,
-          githubUsername,
-          githubAvatarUrl,
-          githubAccessToken: encryptedToken,
-        })
-        .onConflictDoUpdate({
-          target: users.id,
-          set: {
-            githubUsername,
-            githubAvatarUrl,
-            githubAccessToken: encryptedToken,
-            updatedAt: new Date(),
-          },
-        });
-    } catch (dbErr) {
-      console.warn('[GitHub OAuth DB Save Warning]:', dbErr);
-    }
-
-    // Sanitize values for safe HTML injection
-    const escapedUsername = escapeHtml(githubUsername);
-    const escapedAvatar = escapeHtml(githubAvatarUrl);
-
-    // 4. Return popup communication window (Token is NEVER broadcasted to frontend; targetOrigin is locked)
-    return res.send(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <title>GitHub Connecté</title>
-          <style>
-            body {
-              margin: 0;
-              background-color: #090d16;
-              color: #f3f4f6;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-              display: flex;
-              flex-direction: column;
-              align-items: center;
-              justify-content: center;
-              height: 100vh;
-              text-align: center;
-            }
-            .card {
-              background: #111827;
-              border: 1px solid rgba(255,255,255,0.1);
-              padding: 2rem;
-              border-radius: 1.25rem;
-              box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
-              max-width: 320px;
-            }
-            .avatar {
-              width: 64px;
-              height: 64px;
-              border-radius: 50%;
-              border: 2px solid #10b981;
-              margin-bottom: 1rem;
-            }
-            h3 { margin: 0 0 0.5rem; font-size: 1.1rem; }
-            p { margin: 0; font-size: 0.85rem; color: #9ca3af; }
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            ${escapedAvatar ? `<img class="avatar" src="${escapedAvatar}" alt="${escapedUsername}" />` : ''}
-            <h3>✓ Compte GitHub Connecté !</h3>
-            <p>@${escapedUsername} lié avec succès.</p>
-          </div>
-          <script>
-            try {
-              if (window.opener) {
-                window.opener.postMessage({
-                  type: 'GITHUB_OAUTH_SUCCESS',
-                  username: ${JSON.stringify(githubUsername)},
-                  avatarUrl: ${JSON.stringify(githubAvatarUrl)}
-                }, ${JSON.stringify(FRONTEND_URL)});
-                setTimeout(() => window.close(), 800);
-              } else {
-                setTimeout(() => {
-                  window.location.href = ${JSON.stringify(`${FRONTEND_URL}/studio`)};
-                }, 1000);
-              }
-            } catch (e) {
-              window.close();
-            }
-          </script>
-        </body>
-      </html>
-    `);
-  } catch (err: any) {
-    console.error('GitHub OAuth Callback error:', err);
-    return res.status(500).send(`
-      <!DOCTYPE html>
-      <html>
-        <body style="background: #090d16; color: #f87171; font-family: sans-serif; padding: 2rem; text-align: center;">
-          <h3>❌ Erreur lors de la liaison GitHub</h3>
-          <p>${escapeHtml(err.message || 'Échec de la validation OAuth')}</p>
-          <button onclick="window.close()" style="padding: 8px 16px; border-radius: 8px; background: #374151; color: white; border: none; cursor: pointer;">
-            Fermer
-          </button>
-        </body>
-      </html>
-    `);
-  }
-});
+router.post('/authorize', requireVerifiedAuth, oauthLimiter, validateBody(z.object({}).strict()), githubOAuthController.authorize);
+router.get('/callback', oauthLimiter, githubOAuthController.callback);
 
 /**
  * 3. GET /api/v1/github/status
  * Returns current authenticated user's linked GitHub account status from Neon DB
  */
-router.get('/status', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.get('/status', requireVerifiedAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.auth!.userId;
 
     const [userRecord] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
 
-    if (userRecord && userRecord.githubAccessToken) {
+    if (userRecord?.githubAccessToken && decryptSecret(userRecord.githubAccessToken)) {
       return sendSuccess(res, {
         connected: true,
         username: userRecord.githubUsername || null,
@@ -293,7 +64,7 @@ router.get('/status', requireAuth, async (req: AuthenticatedRequest, res: Respon
  * 4. POST /api/v1/github/disconnect
  * Disconnects linked GitHub account with tenant isolation
  */
-router.post('/disconnect', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+router.post('/disconnect', requireVerifiedAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.auth!.userId;
 
@@ -325,11 +96,6 @@ router.get('/repos', async (req: Request, res: Response) => {
       const auth = getAuth(req);
       if (auth?.userId) userId = auth.userId;
     } catch (e) {}
-
-    // Local dev mode fallback
-    if (!userId && process.env.NODE_ENV === 'development' && !process.env.VERCEL) {
-      userId = (req.headers['x-user-id'] as string) || null;
-    }
 
     const targetUsername = (req.query.username as string) || '';
 
@@ -401,7 +167,7 @@ router.get('/repos', async (req: Request, res: Response) => {
  * 6. POST /api/v1/github/export-repo
  * Creates a brand new GitHub repository on the user's connected account with tenant verification
  */
-router.post('/export-repo', requireAuth, validateBody(exportRepoSchema), async (req: AuthenticatedRequest, res: Response) => {
+router.post('/export-repo', requireVerifiedAuth, validateBody(exportRepoSchema), async (req: AuthenticatedRequest, res: Response) => {
   try {
     const userId = req.auth!.userId;
     const { repoName, description, isPrivate, files, personalAccessToken } = req.body;
@@ -436,43 +202,7 @@ router.post('/export-repo', requireAuth, validateBody(exportRepoSchema), async (
       );
     }
 
-    // If PAT provided, encrypt and save to database
-    if (personalAccessToken && userId) {
-      try {
-        const ghUserRes = await fetch('https://api.github.com/user', {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'User-Agent': 'Portfolify-Studio-App',
-            Accept: 'application/vnd.github.v3+json',
-          },
-        });
-        if (ghUserRes.ok) {
-          const ghUserData = (await ghUserRes.json()) as any;
-          const encToken = encryptSecret(token);
-          await db
-            .insert(users)
-            .values({
-              id: userId,
-              email: `${userId}@portfolify.dev`,
-              username: ghUserData.login,
-              githubUsername: ghUserData.login,
-              githubAvatarUrl: ghUserData.avatar_url || '',
-              githubAccessToken: encToken,
-            })
-            .onConflictDoUpdate({
-              target: users.id,
-              set: {
-                githubUsername: ghUserData.login,
-                githubAvatarUrl: ghUserData.avatar_url || '',
-                githubAccessToken: encToken,
-                updatedAt: new Date(),
-              },
-            });
-        }
-      } catch (tokenErr) {
-        console.warn('Could not cache PAT profile:', tokenErr);
-      }
-    }
+    if (personalAccessToken) await githubCredentialService.savePersonalToken(userId, token);
 
     const cleanRepoName = repoName.trim().replace(/[^a-zA-Z0-9._-]/g, '-');
 
@@ -551,8 +281,8 @@ router.post('/export-repo', requireAuth, validateBody(exportRepoSchema), async (
       owner,
     });
   } catch (err: any) {
-    console.error('[GitHub Export Error]:', err);
-    return sendError(res, 'EXPORT_FAILED', err.message || 'Failed to export repository to GitHub', 500);
+    return err instanceof SecurityError ? sendError(res, err.code, err.message, err.status)
+      : sendError(res, 'EXPORT_FAILED', 'Failed to export repository to GitHub', 500);
   }
 });
 

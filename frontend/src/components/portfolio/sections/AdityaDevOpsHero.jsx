@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowUpRight, Calendar, Download, Eye, MousePointer } from 'lucide-react';
+import React from 'react';
+import { Calendar, Download, Eye } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 
@@ -7,40 +7,8 @@ import { usePortfolio } from '../../../context/PortfolioContext';
  * Exact replica of Aditya Seth's Hero section, fully parameterized for React 19 & Portfolify
  */
 export const AdityaDevOpsHero = ({ data, sectionId }) => {
-  const { updateSectionField, isMobileViewport, effectiveAvatar, githubUsername } = usePortfolio();
+  const { updateSectionField } = usePortfolio();
   const { badge, name, title, tagline, primaryCta, secondaryCta } = data || {};
-
-  // Interactive typewriter effect for the title line
-  const typingWords = [
-    title || 'DevOps & Cloud Architect',
-    'AI Systems & Infrastructure Lead',
-    'Kubernetes & Platform Engineer'
-  ];
-  const [currentWordIdx, setCurrentWordIdx] = useState(0);
-  const [currentText, setCurrentText] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  useEffect(() => {
-    const word = typingWords[currentWordIdx % typingWords.length];
-    const typingSpeed = isDeleting ? 40 : 80;
-
-    const timer = setTimeout(() => {
-      if (!isDeleting) {
-        setCurrentText(word.substring(0, currentText.length + 1));
-        if (currentText.length + 1 === word.length) {
-          setTimeout(() => setIsDeleting(true), 1800);
-        }
-      } else {
-        setCurrentText(word.substring(0, currentText.length - 1));
-        if (currentText.length === 0) {
-          setIsDeleting(false);
-          setCurrentWordIdx((prev) => prev + 1);
-        }
-      }
-    }, typingSpeed);
-
-    return () => clearTimeout(timer);
-  }, [currentText, isDeleting, currentWordIdx]);
 
   return (
     <section 
@@ -67,7 +35,7 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
           style={{ color: 'var(--theme-accent)' }}
         >
           <EditableText
-            value={badge || "Hello, I am"}
+            value={badge || ''}
             onSave={(val) => updateSectionField(sectionId, 'badge', val)}
             singleLine
             placeholder="Hello, I am"
@@ -78,7 +46,7 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
         <div className="relative">
           <EditableText
             as="h1"
-            value={name || "Your Name"}
+            value={name || ''}
             onSave={(val) => updateSectionField(sectionId, 'name', val)}
             singleLine
             className="text-5xl sm:text-7xl md:text-8xl font-black tracking-tight"
@@ -93,7 +61,7 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
 
         {/* Dynamic Typewriter Line */}
         <div className="flex items-center justify-center gap-1 text-xl sm:text-2xl md:text-3xl font-light font-mono" style={{ color: 'var(--theme-text-secondary)' }}>
-          <span>{currentText}</span>
+          <EditableText value={title || ''} onSave={value => updateSectionField(sectionId, 'title', value)} />
           <span className="inline-block w-2.5 h-7 ml-1 bg-sky-400 animate-pulse" />
         </div>
 
@@ -130,7 +98,7 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
 
           {/* 2. Download CV */}
           <a
-            href={secondaryCta?.link || "#resume"}
+            href={secondaryCta?.link || "#contact"}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold tracking-wide border transition-all duration-300 hover:bg-white/5 hover:scale-105 active:scale-95"
             style={{
               borderColor: 'var(--theme-border)',
@@ -140,7 +108,7 @@ export const AdityaDevOpsHero = ({ data, sectionId }) => {
           >
             <Download className="w-4 h-4" />
             <EditableText
-              value={secondaryCta?.text || "Download CV"}
+              value={secondaryCta?.text || "Contact"}
               onSave={(val) => updateSectionField(sectionId, 'secondaryCta.text', val)}
               singleLine
             />

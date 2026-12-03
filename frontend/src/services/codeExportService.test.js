@@ -63,6 +63,7 @@ describe('codeExportService: generateProjectFiles', () => {
     expect(files).toBeDefined();
     const pkg = JSON.parse(files['package.json']);
     expect(pkg.name).toBe('my-portfolio');
-    expect(files['index.html']).toContain('My Developer Portfolio');
+    expect(files['index.html']).toContain('<title>Portfolio</title>');
+    expect(files['src/components/Hero.jsx']).not.toMatch(/Alex|Full-Stack Developer|Building high-performance|unsplash/);
   });
 });

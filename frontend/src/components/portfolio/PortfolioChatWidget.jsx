@@ -22,9 +22,9 @@ function getLuminance(hex) {
   return a[0] * 0.2126 + a[1] * 0.7152 + a[2] * 0.0722;
 }
 
-export const PortfolioChatWidget = ({ portfolio, isAbsolute = false }) => {
+export const PortfolioChatWidget = ({ portfolio, portfolioId, getAuthHeaders, isAbsolute = false }) => {
   const botConfig = portfolio?.aiChatbot || {};
-  const isEnabled = botConfig.enabled !== false;
+  const isEnabled = botConfig.enabled === true;
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState([
@@ -98,7 +98,7 @@ export const PortfolioChatWidget = ({ portfolio, isAbsolute = false }) => {
     setIsLoading(true);
 
     try {
-      const reply = await askPortfolioAi(portfolio, messages, text.trim());
+      const reply = await askPortfolioAi(portfolioId, messages, text.trim(), getAuthHeaders);
       setMessages([...newMessages, { role: 'assistant', content: reply }]);
     } catch (err) {
       setMessages([

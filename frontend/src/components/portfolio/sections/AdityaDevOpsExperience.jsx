@@ -1,5 +1,5 @@
 import React from 'react';
-import { GraduationCap, Briefcase, Calendar } from 'lucide-react';
+import { GraduationCap, Briefcase } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 
@@ -10,42 +10,8 @@ export const AdityaDevOpsExperience = ({ data, sectionId }) => {
   const { updateSectionField, isMobileViewport } = usePortfolio();
   const { heading, subheading, items = [] } = data || {};
 
-  const defaultEducation = [
-    {
-      title: 'MSc Computer Science - Distributed Systems',
-      subtitle: 'University of Technology | 2023 - Present',
-      desc: 'Research in distributed consensus algorithms, high-throughput cloud messaging, and container orchestration.'
-    },
-    {
-      title: 'BSc Computer Science & Engineering',
-      subtitle: 'Institute of Technology | 2019 - 2023',
-      desc: 'Active leadership in developer communities, cloud architecture, and DevOps workshops.'
-    }
-  ];
-
-  const defaultExperience = [
-    {
-      title: 'Senior Cloud & Platform Engineer',
-      subtitle: 'Cloud Solutions Inc. | 2023 - Present',
-      desc: 'Architecting enterprise cloud infrastructure, Kubernetes clusters, and production CI/CD automation pipelines.'
-    },
-    {
-      title: 'Systems & DevOps Engineer',
-      subtitle: 'Global Tech Labs | 2021 - 2023',
-      desc: 'Designed high-concurrency microservices, benchmarked cloud architectures, and maintained observability pipelines.'
-    }
-  ];
-
-  // Dynamically resolve education and experience
-  const eduItems = (Array.isArray(data?.education) && data.education.length > 0)
-    ? data.education
-    : defaultEducation;
-
-  const expItems = items.length > 0 
-    ? items 
-    : (Array.isArray(data?.experience) && data.experience.length > 0 
-        ? data.experience 
-        : defaultExperience);
+  const eduItems = Array.isArray(data?.education) ? data.education : [];
+  const expItems = Array.isArray(data?.items) ? data.items : (Array.isArray(data?.experience) ? data.experience : []);
 
   return (
     <section id="resume" className={`${isMobileViewport ? 'py-12 px-4' : 'py-20 px-6 md:px-12'} max-w-6xl mx-auto`}>

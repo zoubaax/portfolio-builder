@@ -1,24 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
-import { getSocialIcon } from '../../common/BrandIcons';
 import { ImagePickerModal } from '../../common/ImagePickerModal';
 import { SocialLinksModal } from '../../common/SocialLinksModal';
-import { RiCameraLine } from 'react-icons/ri';
 
 export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
-  const { updateSectionField, isEditMode, isMobileViewport } = usePortfolio();
-  const fallbackExp = [
-    {
-      "role": "Lead Engineer",
-      "company": "Tech Corp",
-      "period": "2023 - Present",
-      "description": "Architecture & delivery."
-    }
-  ];
-  const expList = (Array.isArray(data?.items) && data.items.length > 0)
+  const { isMobileViewport } = usePortfolio();
+
+  const expList = (Array.isArray(data?.items))
     ? data.items
-    : (Array.isArray(data?.experience) && data.experience.length > 0 ? data.experience : fallbackExp);
+    : (Array.isArray(data?.experience) && data.experience.length > 0 ? data.experience : []);
 
   return (
     <section className={`relative ${isMobileViewport ? 'py-8 px-4' : 'py-20 md:py-28 px-6'} overflow-hidden max-w-full`} id={sectionId}>
@@ -41,7 +32,7 @@ export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
                 {data?.title || 'Engineering Journey'}
               </h3>
               <p className="text-[var(--text-secondary)] text-sm" style={{ fontFamily: "DM Sans, sans-serif" }}>
-                {data?.tagline || 'Proven track record of building production systems.'}
+                {data?.tagline || ''}
               </p>
             </div>
           </div>
@@ -56,10 +47,10 @@ export const GalacticNoirExperience = ({ data = {}, sectionId }) => {
                 <div className="flex items-start justify-between mb-3 gap-2">
                   <div>
                     <span className="text-[#f59e0b]/70 text-xs tracking-widest" style={{ fontFamily: "DM Mono, monospace" }}>
-                      {exp?.period || '2024 — Present'}
+                      {exp?.period || ''}
                     </span>
                     <h3 className="text-[var(--text-primary)] font-semibold text-lg sm:text-xl mt-1 leading-snug" style={{ fontFamily: "DM Sans, sans-serif" }}>
-                      <EditableText value={exp?.role || 'Software Engineer'} as="h3" />
+                      <EditableText value={exp?.role || ''} as="h3" />
                     </h3>
                   </div>
                   <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.18)" }}>

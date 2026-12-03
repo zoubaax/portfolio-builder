@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Cloud, Brain, Server, ShieldCheck, Terminal, Cpu } from 'lucide-react';
+import React from 'react';
+import { Cloud, Brain, Server, ShieldCheck, Cpu } from 'lucide-react';
 import { EditableText } from '../../common/EditableText';
 import { usePortfolio } from '../../../context/PortfolioContext';
 
@@ -10,42 +10,10 @@ export const AdityaDevOpsSkills = ({ data, sectionId }) => {
   const { updateSectionField, isMobileViewport } = usePortfolio();
   const { heading, subheading, categories = [] } = data || {};
 
-  // Default capabilities if categories are empty
-  const defaultCards = [
-    {
-      title: 'Cloud Architecture & Multi-Cloud',
-      icon: 'cloud',
-      desc: 'Enterprise multi-cloud architecture, infrastructure as code, and resilient production cluster design.',
-      skills: ['AWS', 'GCP', 'Azure', 'Terraform', 'Kubernetes']
-    },
-    {
-      title: 'DevOps & GitOps Pipelines',
-      icon: 'server',
-      desc: 'End-to-end continuous delivery pipelines, ArgoCD GitOps sync, automated zero-downtime rollouts, and Helm packaging.',
-      skills: ['Docker', 'Kubernetes', 'ArgoCD', 'GitHub Actions', 'Prometheus']
-    },
-    {
-      title: 'AI / ML Infrastructure',
-      icon: 'brain',
-      desc: 'High-throughput inference microservices with FastAPI, Triton Inference Server, Ollama, and vector database embeddings.',
-      skills: ['FastAPI', 'PyTorch', 'ONNX', 'ChromaDB', 'Ollama']
-    },
-    {
-      title: 'Systems & Security Hardening',
-      icon: 'shield',
-      desc: 'Kernel-level tuning, eBPF network security, Kubernetes RBAC policies, CIS benchmarking, and container scanning.',
-      skills: ['Linux / Bash', 'Trivy', 'eBPF', 'mTLS', 'Vault']
-    }
-  ];
-
-  const cardsToRender = categories.length > 0
-    ? categories.map((cat, i) => ({
-        title: cat.name,
-        icon: i % 4 === 0 ? 'cloud' : (i % 4 === 1 ? 'server' : (i % 4 === 2 ? 'brain' : 'shield')),
-        desc: `Specialized expertise in ${cat.skills?.slice(0, 4).join(', ')} and production-grade architectures.`,
-        skills: cat.skills || []
-      }))
-    : defaultCards;
+  const cardsToRender = categories.map((cat, i) => ({
+    title: cat.name, icon: ['cloud', 'server', 'brain', 'shield'][i % 4],
+    desc: cat.description || '', skills: cat.skills || [],
+  }));
 
   const renderIcon = (type) => {
     switch (type) {
