@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto';
 
 export interface RecordUsageParams {
   userId?: string | null;
-  operation: 'stream-chat' | 'generate' | 'portfolio-chat' | 'image' | 'summarize' | 'suggest-palettes';
+  operation: 'stream-chat' | 'generate' | 'portfolio-chat' | 'image' | 'summarize' | 'suggest-palettes' | 'clarify';
   provider: string;
   model: string;
   promptTokens?: number;

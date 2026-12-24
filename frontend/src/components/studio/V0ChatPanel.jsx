@@ -261,9 +261,11 @@ export const V0ChatPanel = ({ onNewProject }) => {
                       </div>
                     </div>
                   ) : (
-                    <p className="whitespace-pre-line">
-                      {renderAssistantMessageContent(msg.text)}
-                    </p>
+                    msg.text && msg.text !== msg.questionMessage && (
+                      <p className="whitespace-pre-line">
+                        {renderAssistantMessageContent(msg.text)}
+                      </p>
+                    )
                   )}
 
                   {/* Dynamic Multi-Step Interactive Question Card (Step 1: Color -> Step 2: Role -> Step 3: Focus) */}
@@ -271,11 +273,13 @@ export const V0ChatPanel = ({ onNewProject }) => {
                     <ColorPaletteCard
                       messageId={msg.id}
                       originalPrompt={msg.originalPrompt}
+                      language={msg.language}
                       detectedRole={msg.detectedRole}
                       questionMessage={msg.questionMessage}
                       palettes={msg.palettes}
                       step={msg.step || 1}
                       stepType={msg.stepType || 'color'}
+                      multiSelect={Boolean(msg.multiSelect)}
                       options={msg.options}
                       isResolved={msg.isResolved}
                       selectedPaletteData={msg.selectedPaletteData}

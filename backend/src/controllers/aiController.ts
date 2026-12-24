@@ -5,6 +5,7 @@ import {
   generatePortfolioFromPrompt,
   summarizeProjectWithAi,
   suggestPalettesForPrompt,
+  clarifyBuilderRequest,
 } from '../services/aiService.js';
 import { imageService } from '../services/imageService.js';
 import { SecurityError } from '../utils/securityConfig.js';
@@ -293,6 +294,66 @@ export const aiController = {
         status: 'error',
       });
       return sendError(res, 'PALETTE_SUGGEST_FAILED', err.message || 'Failed to suggest color palettes', 500);
+    }
+  },
+
+  /**
+   * Analyze a builder prompt for ambiguity or missing context and return clarifying options
+   */
+  async clarifyRequest(req: Request, res: Response) {
+    const startTime = Date.now();
+    const userId = (req as any).auth?.userId || req.body.userId || null;
+    const { prompt, portfolio, isFreshSession, language, conversationHistory, provider, byokKey } = req.body;
+    let activeProvider = provider || 'nvidia';
+    let activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
+
+    try {
+      if (!prompt || typeof prompt !== 'string') {
+        return sendError(res, 'BAD_REQUEST', 'Prompt string is required', 400);
+      }
+
+      const result = await clarifyBuilderRequest(
+        { prompt, portfolio, isFreshSession, language, conversationHistory },
+        {
+          provider,
+          byokKey,
+          onProviderSelected: ({ provider: selectedProvider, model: selectedModel }) => {
+            activeProvider = selectedProvider;
+            activeModel = selectedModel;
+          },
+        }
+      );
+
+      const promptTok = estimateTokens(prompt);
+      const compTok = estimateTokens(JSON.stringify(result));
+      aiUsageService.recordUsage({
+        userId,
+        operation: 'clarify',
+        provider: activeProvider,
+        model: activeModel,
+        promptTokens: promptTok,
+        completionTokens: compTok,
+        totalTokens: promptTok + compTok,
+        durationMs: Date.now() - startTime,
+        status: 'success',
+      });
+
+      return sendSuccess(res, result, 'Clarification analysis completed');
+    } catch (err: any) {
+      aiUsageService.recordUsage({
+        userId,
+        operation: 'clarify',
+        provider: activeProvider,
+        model: activeModel,
+        promptTokens: estimateTokens(prompt || ''),
+        completionTokens: 0,
+        totalTokens: estimateTokens(prompt || ''),
+        durationMs: Date.now() - startTime,
+        status: 'error',
+      });
+      return err instanceof SecurityError
+        ? sendError(res, err.code, err.message, err.status)
+        : sendError(res, 'AI_CLARIFY_FAILED', err.message || 'Failed to analyze request clarity', 500);
     }
   },
 

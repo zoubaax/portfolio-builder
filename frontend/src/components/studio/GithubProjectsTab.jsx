@@ -53,6 +53,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     getAuthHeaders,
   } = usePortfolio();
   const isLight = studioTheme === 'light';
+  const projectsSectionId = portfolio?.sections?.find((s) => s.type === 'projects')?.id || 'sec-projects';
 
   const resolveHeaders = useCallback(async () => {
     if (getAuthHeaders) return await getAuthHeaders();
@@ -97,9 +98,15 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
   const [applyStep, setApplyStep] = useState('');
   const [regeneratingId, setRegeneratingId] = useState(null);
 
-  // Modal states for AI image error handling & manual image picker
+  // Modal states for AI image error handling, manual image picker & missing description prompt
   const [imageErrorPrompt, setImageErrorPrompt] = useState(null);
   const [pickerModalConfig, setPickerModalConfig] = useState(null);
+  const [visualChoicePrompt, setVisualChoicePrompt] = useState(null);
+  const [descriptionPrompt, setDescriptionPrompt] = useState(null);
+  const [customDescInput, setCustomDescInput] = useState('');
+
+  const isMissingRepoDescription = (desc) =>
+    !desc || !desc.trim() || desc.trim() === 'Projet open-source sans description.';
 
   // Extract current projects in portfolio
   const currentPortfolioProjects = portfolio?.sections?.find((s) => s.type === 'projects')?.data?.projects || [];
@@ -263,26 +270,34 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
         : [];
 
       const headers = await resolveHeaders();
+      const safeCurrentImageUrl =
+        proj.image && !proj.image.startsWith('data:') && proj.image.length <= 1000
+          ? proj.image
+          : undefined;
       const newImageUrl = await generateProjectImageAi({
         title: proj.title,
         description: readmeSnippet || proj.description,
         tags,
-        currentImageUrl: proj.image,
+        ...(safeCurrentImageUrl ? { currentImageUrl: safeCurrentImageUrl } : {}),
       }, headers);
 
       if (newImageUrl && updateSection) {
-        updateSection('sec-projects', (prevData) => {
-          const existing = Array.isArray(prevData?.projects) ? prevData.projects : [];
-          return {
-            ...prevData,
-            projects: existing.map((p) => {
-              if ((p.id && proj.id && p.id === proj.id) || p.title === proj.title) {
-                return { ...p, image: newImageUrl };
-              }
-              return p;
-            }),
-          };
-        });
+        updateSection(
+          projectsSectionId,
+          (prevData) => {
+            const existing = Array.isArray(prevData?.projects) ? prevData.projects : [];
+            return {
+              ...prevData,
+              projects: existing.map((p) => {
+                if ((p.id && proj.id && p.id === proj.id) || p.title === proj.title) {
+                  return { ...p, image: newImageUrl };
+                }
+                return p;
+              }),
+            };
+          },
+          { immediateSave: true, note: 'Updated project visual' }
+        );
         setSuccessNotice(`✨ Nouvelle image IA générée avec succès pour "${proj.title}" !`);
         setTimeout(() => setSuccessNotice(null), 4000);
       }
@@ -302,16 +317,20 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
   const handleRemovePortfolioProject = (proj) => {
     if (!proj || !updateSection) return;
     const cleanProjTitle = proj.title;
-    updateSection('sec-projects', (prevData) => {
-      const existingList = Array.isArray(prevData?.projects) ? prevData.projects : [];
-      return {
-        ...prevData,
-        projects: existingList.filter((p) => {
-          if (proj.id && p.id) return p.id !== proj.id;
-          return p.title !== proj.title;
-        }),
-      };
-    });
+    updateSection(
+      projectsSectionId,
+      (prevData) => {
+        const existingList = Array.isArray(prevData?.projects) ? prevData.projects : [];
+        return {
+          ...prevData,
+          projects: existingList.filter((p) => {
+            if (proj.id && p.id) return p.id !== proj.id;
+            return p.title !== proj.title;
+          }),
+        };
+      },
+      { immediateSave: true, note: 'Removed GitHub project' }
+    );
     setSuccessNotice(`Projet "${cleanProjTitle}" retiré de votre portfolio.`);
     setTimeout(() => setSuccessNotice(null), 3500);
   };
@@ -343,12 +362,15 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     const projectsToAdd = enrichedProjects.map((p, idx) => {
       const summary = p.aiSummary || {};
       const fallbackTitle = p.name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      const fallbackDesc = p.readmeSnippet ? p.readmeSnippet.slice(0, 160) + '...' : (p.description || '');
+      const fallbackDesc = p.readmeSnippet
+        ? p.readmeSnippet.slice(0, 160) + '...'
+        : (isMissingRepoDescription(p.description) ? '' : p.description);
+      const rawAiDesc = isMissingRepoDescription(summary.description) ? '' : summary.description;
 
       return {
         id: `proj-gh-${p.id || Date.now() + idx}`,
         title: summary.title || fallbackTitle,
-        description: summary.description || fallbackDesc,
+        description: rawAiDesc || fallbackDesc,
         tags: (Array.isArray(summary.tags) && summary.tags.length > 0)
           ? summary.tags
           : [p.language, ...(p.topics || [])].filter(Boolean).slice(0, 4),
@@ -363,9 +385,9 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
       };
     });
 
-    // Directly update projects section immediately: MUST PRESERVE ALL EXISTING PROJECTS!
+    // Directly update projects section immediately and flush save to Neon DB
     if (updateSection) {
-      updateSection('sec-projects', (prevData) => {
+      updateSection(projectsSectionId, (prevData) => {
         const existingList = Array.isArray(prevData?.projects) ? [...prevData.projects] : [];
         const merged = [...existingList];
         projectsToAdd.forEach((np) => {
@@ -385,7 +407,7 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
           heading: prevData?.heading || 'Projets Réalisés',
           projects: merged,
         };
-      });
+      }, { immediateSave: true, note: 'Imported GitHub projects' });
     }
 
     // Clear selection
@@ -483,14 +505,39 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
         })
       );
 
-      // 3. Generate images via AI if enabled
-      if (generateAiImages) {
-        await generateImagesAndFinalize(enrichedProjects, {}, 0);
-      } else {
-        await finalizeProjectAddition(enrichedProjects, {});
+      const continueWithImagesOrFinalize = async (projectsList) => {
+        if (generateAiImages) {
+          setIsApplying(true);
+          await generateImagesAndFinalize(projectsList, {}, 0);
+        } else {
+          setIsApplying(true);
+          await finalizeProjectAddition(projectsList, {});
+          setIsApplying(false);
+          setApplyStep('');
+        }
+      };
+
+      // Check if any selected repo has neither README nor GitHub description
+      const missingIndices = enrichedProjects
+        .map((p, idx) =>
+          !p.readmeSnippet?.trim() &&
+          isMissingRepoDescription(p.aiSummary?.description) &&
+          isMissingRepoDescription(p.description)
+            ? idx
+            : -1
+        )
+        .filter((idx) => idx !== -1);
+
+      if (missingIndices.length > 0) {
         setIsApplying(false);
         setApplyStep('');
+        setCustomDescInput('');
+        setDescriptionPrompt({ enrichedProjects, missingIndices, stepIdx: 0 });
+        return;
       }
+
+      // 3. Generate images via AI if enabled
+      await continueWithImagesOrFinalize(enrichedProjects);
     } catch (err) {
       console.error('Error applying projects:', err);
       setError(err.message || 'Erreur lors de l\'intégration des projets. Veuillez réessayer.');
@@ -510,18 +557,22 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
     if (promptData?.isRegeneration) {
       // Updating an existing project in portfolio
       if (updateSection) {
-        updateSection('sec-projects', (prevData) => {
-          const existing = Array.isArray(prevData?.projects) ? prevData.projects : [];
-          return {
-            ...prevData,
-            projects: existing.map((p) => {
-              if ((p.id && promptData.project.id && p.id === promptData.project.id) || p.title === promptData.project.title) {
-                return { ...p, image: customImageUrl };
-              }
-              return p;
-            }),
-          };
-        });
+        updateSection(
+          projectsSectionId,
+          (prevData) => {
+            const existing = Array.isArray(prevData?.projects) ? prevData.projects : [];
+            return {
+              ...prevData,
+              projects: existing.map((p) => {
+                if ((p.id && promptData.project.id && p.id === promptData.project.id) || p.title === promptData.project.title) {
+                  return { ...p, image: customImageUrl };
+                }
+                return p;
+              }),
+            };
+          },
+          { immediateSave: true, note: 'Updated project custom visual' }
+        );
         setSuccessNotice(`Image personnalisée enregistrée pour "${promptData.project.title}" !`);
         setTimeout(() => setSuccessNotice(null), 3500);
       }
@@ -821,11 +872,11 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
                         className="pt-3 border-t flex items-center gap-2"
                         style={{ borderColor: isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.06)' }}
                       >
-                        {/* Button Refaire l'image */}
+                        {/* Button Nouveau visuel (Choix IA ou Upload) */}
                         <button
                           type="button"
                           disabled={isRegenerating}
-                          onClick={() => handleRegenerateImage(proj)}
+                          onClick={() => setVisualChoicePrompt(proj)}
                           className={`flex-1 py-2 px-3 rounded-xl text-xs font-semibold border flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 ${
                             isLight
                               ? 'bg-zinc-100 hover:bg-zinc-200/80 text-zinc-800 border-zinc-200'
@@ -957,7 +1008,13 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
                             >
                               <RiCheckLine className="w-3.5 h-3.5 stroke-3" />
                             </div>
-                            <h3 className="font-bold text-base truncate tracking-tight group-hover:text-zinc-900 dark:group-hover:text-white transition-colors">
+                            <h3
+                              className={`font-bold text-base truncate tracking-tight transition-colors ${
+                                isLight
+                                  ? 'text-zinc-900 group-hover:text-black'
+                                  : 'text-zinc-100 group-hover:text-white'
+                              }`}
+                            >
                               {repo.name}
                             </h3>
                           </div>
@@ -967,7 +1024,9 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="p-1 rounded opacity-40 hover:opacity-100 hover:text-zinc-900 dark:hover:text-white transition-all"
+                            className={`p-1 rounded opacity-40 hover:opacity-100 transition-all ${
+                              isLight ? 'hover:text-zinc-900' : 'hover:text-white'
+                            }`}
                             title="Voir sur GitHub"
                           >
                             <RiExternalLinkLine className="w-4 h-4" />
@@ -1197,6 +1256,193 @@ export const GithubProjectsTab = ({ onApplyComplete }) => {
           </div>
         </div>
       )}
+
+      {/* Visual Choice Modal: AI Regeneration vs Manual Upload */}
+      {visualChoicePrompt && (
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-4 ${
+              isLight
+                ? 'bg-white border-zinc-200 text-zinc-900 shadow-zinc-900/10'
+                : 'bg-zinc-900 border-zinc-800 text-white shadow-black/80'
+            }`}
+          >
+            <div className="space-y-1">
+              <h3 className="text-base font-bold">
+                Nouveau visuel pour « {visualChoicePrompt.title} »
+              </h3>
+              <p className="text-xs opacity-70">
+                Choisissez comment vous souhaitez remplacer l&apos;image de ce projet :
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const targetProj = visualChoicePrompt;
+                  setVisualChoicePrompt(null);
+                  handleRegenerateImage(targetProj);
+                }}
+                className={`w-full p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  isLight
+                    ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 hover:border-zinc-400'
+                    : 'bg-zinc-950 hover:bg-zinc-800 border-zinc-800 hover:border-zinc-600'
+                }`}
+              >
+                <div className="w-9 h-9 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                  <RiSparkling2Fill className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="block text-xs font-semibold">Régénérer avec l&apos;IA</span>
+                  <span className="block text-[11px] opacity-65">Créer un nouveau visuel automatiquement via FLUX.1</span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const targetProj = visualChoicePrompt;
+                  setVisualChoicePrompt(null);
+                  setPickerModalConfig({
+                    isOpen: true,
+                    currentImage: targetProj.image || '',
+                    title: `Image pour : ${targetProj.title}`,
+                    promptData: { project: targetProj, isRegeneration: true },
+                  });
+                }}
+                className={`w-full p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all cursor-pointer ${
+                  isLight
+                    ? 'bg-zinc-50 hover:bg-zinc-100 border-zinc-200 hover:border-zinc-400'
+                    : 'bg-zinc-950 hover:bg-zinc-800 border-zinc-800 hover:border-zinc-600'
+                }`}
+              >
+                <div className="w-9 h-9 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                  <RiUploadCloud2Line className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="block text-xs font-semibold">Importer ma propre image</span>
+                  <span className="block text-[11px] opacity-65">Envoyer un fichier depuis votre PC ou coller une URL</span>
+                </div>
+              </button>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setVisualChoicePrompt(null)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  isLight
+                    ? 'border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                    : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                }`}
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Missing Description / README Prompt Modal */}
+      {descriptionPrompt && (() => {
+        const targetIdx = descriptionPrompt.missingIndices[descriptionPrompt.stepIdx];
+        const targetProj = descriptionPrompt.enrichedProjects[targetIdx];
+        const resolveDescriptionStep = async (descValue) => {
+          const updatedList = descriptionPrompt.enrichedProjects.map((item, i) =>
+            i === targetIdx
+              ? {
+                  ...item,
+                  description: descValue,
+                  aiSummary: { ...(item.aiSummary || {}), description: descValue, imagePrompt: '' },
+                }
+              : item
+          );
+          const nextStepIdx = descriptionPrompt.stepIdx + 1;
+          if (nextStepIdx < descriptionPrompt.missingIndices.length) {
+            setCustomDescInput('');
+            setDescriptionPrompt({
+              ...descriptionPrompt,
+              enrichedProjects: updatedList,
+              stepIdx: nextStepIdx,
+            });
+          } else {
+            setDescriptionPrompt(null);
+            setCustomDescInput('');
+            if (generateAiImages) {
+              setIsApplying(true);
+              await generateImagesAndFinalize(updatedList, {}, 0);
+            } else {
+              setIsApplying(true);
+              await finalizeProjectAddition(updatedList, {});
+              setIsApplying(false);
+              setApplyStep('');
+            }
+          }
+        };
+
+        return (
+          <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div
+              className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-4 ${
+                isLight
+                  ? 'bg-white border-zinc-200 text-zinc-900 shadow-zinc-900/10'
+                  : 'bg-zinc-900 border-zinc-800 text-white shadow-black/80'
+              }`}
+            >
+              <div className="space-y-1">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                  Sans README ni description
+                </span>
+                <h3 className="text-base font-bold pt-1">
+                  Description pour « {targetProj?.aiSummary?.title || targetProj?.name} »
+                </h3>
+                <p className="text-xs opacity-70">
+                  Ce dépôt GitHub n&apos;a pas de description. Saisissez une courte présentation ou ignorez pour n&apos;afficher que le titre et l&apos;image.
+                </p>
+              </div>
+
+              <textarea
+                rows={3}
+                autoFocus
+                value={customDescInput}
+                onChange={(e) => setCustomDescInput(e.target.value)}
+                placeholder="Ex : Robot d'entraînement autonome contrôlé via Python et capteurs ultrason..."
+                className={`w-full rounded-xl border p-3 text-xs outline-none focus:ring-2 focus:ring-indigo-500/30 ${
+                  isLight
+                    ? 'bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-400 focus:border-indigo-500'
+                    : 'bg-zinc-950 border-zinc-700 text-zinc-100 placeholder-zinc-500 focus:border-indigo-400'
+                }`}
+              />
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => resolveDescriptionStep('')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    isLight
+                      ? 'border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                      : 'border-zinc-700 text-zinc-300 hover:bg-zinc-800'
+                  }`}
+                >
+                  Ignorer (sans description)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resolveDescriptionStep(customDescInput.trim())}
+                  className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    isLight
+                      ? 'bg-zinc-900 hover:bg-black text-white'
+                      : 'bg-white hover:bg-zinc-100 text-zinc-900'
+                  }`}
+                >
+                  Enregistrer &amp; Continuer
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Manual Image Picker Modal (Upload file / GitHub avatar / Direct URL) */}
       {pickerModalConfig && (

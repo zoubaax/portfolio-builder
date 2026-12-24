@@ -210,13 +210,15 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
                     </div>
                   </div>
 
-                  <EditableText
-                    as="p"
-                    value={proj.description}
-                    onSave={(val) => handleProjectUpdate(idx, 'description', val)}
-                    className="text-sm sm:text-base leading-relaxed block"
-                    style={{ color: 'var(--theme-text-secondary)', fontFamily: 'var(--theme-body-font)' }}
-                  />
+                  {proj.description?.trim() && (
+                    <EditableText
+                      as="p"
+                      value={proj.description}
+                      onSave={(val) => handleProjectUpdate(idx, 'description', val)}
+                      className="text-sm sm:text-base leading-relaxed block"
+                      style={{ color: 'var(--theme-text-secondary)', fontFamily: 'var(--theme-body-font)' }}
+                    />
+                  )}
 
                   {/* Tech stack badges */}
                   <div className="flex flex-wrap gap-2 pt-2">
@@ -243,9 +245,26 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
         <div className={`grid ${isMobileViewport ? 'grid-cols-1 gap-5' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'}`}>
           {projects.map((proj, idx) => (
             <div key={proj.id || idx}
-                 className="p-6 rounded-2xl border flex flex-col justify-between transition-all hover:scale-[1.01]"
+                 className="rounded-2xl border overflow-hidden flex flex-col justify-between transition-all hover:scale-[1.01]"
                  style={{ backgroundColor: 'var(--theme-surface)', borderColor: 'var(--theme-border)' }}>
-              <div className="space-y-3">
+              {proj.image && (
+                <div
+                  className={`relative h-44 overflow-hidden group/thumb ${isEditMode ? 'cursor-pointer' : ''}`}
+                  onClick={() => isEditMode && setActiveImageModalIdx(idx)}
+                >
+                  <img src={proj.image} alt={proj.title} className="w-full h-full object-cover transition-transform duration-500 group-hover/thumb:scale-105" />
+                  {isEditMode && (
+                    <div className="absolute inset-0 bg-black/50 backdrop-blur-xs opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition-all z-20">
+                      <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/70 border border-white/20 text-white text-xs font-bold shadow-lg">
+                        <RiCameraLine className="w-4 h-4 text-indigo-400" />
+                        <span>Change Cover</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <EditableText
                     as="h3"
@@ -261,13 +280,15 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
                     </a>
                   )}
                 </div>
-                <EditableText
-                  as="p"
-                  value={proj.description}
-                  onSave={(val) => handleProjectUpdate(idx, 'description', val)}
-                  className="text-sm block"
-                  style={{ color: 'var(--theme-text-secondary)' }}
-                />
+                {proj.description?.trim() && (
+                  <EditableText
+                    as="p"
+                    value={proj.description}
+                    onSave={(val) => handleProjectUpdate(idx, 'description', val)}
+                    className="text-sm block"
+                    style={{ color: 'var(--theme-text-secondary)' }}
+                  />
+                )}
               </div>
               <div className="flex flex-wrap gap-1.5 pt-4">
                 {(proj.tags || proj.tech || []).map((t, i) => (
@@ -276,6 +297,7 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
                     {t}
                   </span>
                 ))}
+              </div>
               </div>
             </div>
           ))}
@@ -298,13 +320,15 @@ export const ProjectsSection = ({ data, variant = 'bento-grid', sectionId }) => 
                   className="text-xl font-semibold group-hover:text-(--theme-accent) transition-colors block"
                   style={{ color: 'var(--theme-text-primary)', fontFamily: 'var(--theme-heading-font)' }}
                 />
-                <EditableText
-                  as="p"
-                  value={proj.description}
-                  onSave={(val) => handleProjectUpdate(idx, 'description', val)}
-                  className="text-sm mt-1 block"
-                  style={{ color: 'var(--theme-text-secondary)' }}
-                />
+                {proj.description?.trim() && (
+                  <EditableText
+                    as="p"
+                    value={proj.description}
+                    onSave={(val) => handleProjectUpdate(idx, 'description', val)}
+                    className="text-sm mt-1 block"
+                    style={{ color: 'var(--theme-text-secondary)' }}
+                  />
+                )}
                 <div className="flex gap-2 mt-2">
                   {proj.tags?.map((t, i) => (
                     <span key={i} className="text-xs opacity-75 font-mono" style={{ color: 'var(--theme-text-secondary)' }}>

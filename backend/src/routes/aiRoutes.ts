@@ -80,12 +80,26 @@ const suggestPalettesSchema = z.object({
   byokKey: z.string().max(256).optional(),
 });
 
+const clarifySchema = z.object({
+  prompt: z.string().min(1).max(5000),
+  portfolio: z.record(z.any()).optional(),
+  isFreshSession: z.boolean().optional(),
+  language: z.enum(['fr', 'en']).optional(),
+  conversationHistory: z.array(z.object({
+    question: z.string().max(1000),
+    answer: z.string().max(1000),
+  })).max(10).optional(),
+  provider: z.enum(['groq', 'mistral', 'nvidia', 'byok']).optional(),
+  byokKey: z.string().max(256).optional(),
+});
+
 // Authenticated Studio AI Routes
 router.post('/stream-chat', requireAuth, aiLimiter, validateBody(streamChatSchema), aiController.streamChat);
 router.post('/generate', requireAuth, aiLimiter, validateBody(generateSchema), aiController.generateInitial);
 router.post('/generate-project-image', requireAuth, aiLimiter, validateBody(generateProjectImageSchema), aiController.generateProjectImage);
 router.post('/summarize-project', requireAuth, aiLimiter, validateBody(summarizeProjectSchema), aiController.summarizeProject);
 router.post('/suggest-palettes', requireAuth, aiLimiter, validateBody(suggestPalettesSchema), aiController.suggestPalettes);
+router.post('/clarify', requireAuth, aiLimiter, validateBody(clarifySchema), aiController.clarifyRequest);
 
 // Public Visitor Chatbot Route (Strictly rate-limited & model-sandboxed)
 router.post('/portfolio-chat', publicChatLimiter, validateBody(portfolioChatSchema), chatbotController.publicChat);

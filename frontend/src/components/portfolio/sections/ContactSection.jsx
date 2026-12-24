@@ -1,13 +1,28 @@
 import React, { useState } from 'react';
 import { Copy, Check, Send, MapPin } from 'lucide-react';
+import { RiAddLine } from 'react-icons/ri';
 import { EditableText } from '../../common/EditableText';
+import { SocialLinksModal } from '../../common/SocialLinksModal';
+import { getSocialIcon } from '../../common/BrandIcons';
 import { usePortfolio } from '../../../context/PortfolioContext';
 import { safePortfolioHref } from '../../../utils/portfolioSections';
 
 export const ContactSection = ({ data, sectionId }) => {
-  const { updateSectionField, isMobileViewport } = usePortfolio();
+  const { portfolio, updateSectionField, isMobileViewport, isEditMode } = usePortfolio();
   const { heading, subheading, text, email, location, buttonText, socials } = data || {};
   const [copied, setCopied] = useState(false);
+  const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
+
+  const heroSocialsRaw = portfolio?.sections?.find((s) => s.type === 'hero')?.data?.socials;
+  const heroSocialsFallback = Array.isArray(heroSocialsRaw)
+    ? heroSocialsRaw
+    : heroSocialsRaw && typeof heroSocialsRaw === 'object'
+    ? Object.entries(heroSocialsRaw)
+        .filter(([, url]) => Boolean(String(url || '').trim()))
+        .map(([platform, url]) => ({ platform, url: String(url).trim() }))
+    : [];
+
+  const effectiveSocials = Array.isArray(socials) && socials.length > 0 ? socials : heroSocialsFallback;
 
   const handleCopy = () => {
     if (!email) return;
@@ -91,15 +106,58 @@ export const ContactSection = ({ data, sectionId }) => {
             />
           </div>
         )}
-        {Array.isArray(socials) && socials.length > 0 && (
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {socials.map((social, index) => {
+        {(effectiveSocials.length > 0 || isEditMode) && (
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {effectiveSocials.map((social, index) => {
               const href = safePortfolioHref(social?.url || social?.link);
-              return href && <a key={index} href={href} className="text-sm underline" target="_blank" rel="noopener noreferrer">{social.platform || social.name || href}</a>;
+              const label = social?.platform || social?.name || href;
+              return (
+                href && (
+                  <a
+                    key={index}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-medium transition-all hover:scale-105"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                      borderColor: 'var(--theme-border)',
+                      color: 'var(--theme-text-primary)',
+                    }}
+                    title={label}
+                  >
+                    {getSocialIcon(social?.platform || social?.name, 'w-4 h-4')}
+                    <span className="capitalize">{label}</span>
+                  </a>
+                )
+              );
             })}
+
+            {isEditMode && (
+              <button
+                type="button"
+                onClick={() => setIsSocialModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed text-xs font-medium transition-all hover:border-indigo-400 hover:text-indigo-400 cursor-pointer"
+                style={{
+                  borderColor: 'var(--theme-border)',
+                  color: 'var(--theme-text-secondary)',
+                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                }}
+              >
+                <RiAddLine className="w-3.5 h-3.5" />
+                <span>{effectiveSocials.length > 0 ? 'Modifier les contacts' : 'Ajouter un contact'}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
+
+      <SocialLinksModal
+        isOpen={isSocialModalOpen}
+        onClose={() => setIsSocialModalOpen(false)}
+        socials={effectiveSocials}
+        onSave={(newSocials) => updateSectionField(sectionId, 'socials', newSocials)}
+      />
     </section>
   );
 };

@@ -66,7 +66,7 @@ export async function generatePortfolio(ai: Client, description: string) {
   const response = await ai.client.chat.completions.create({
     model: ai.model, temperature: 0,
     messages: [
-      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn one complete portfolio document, not JSON Patch. Include only requested sections or sections supported by supplied facts. Missing personal facts must remain empty. For a new portfolio, no image or asset exists: leave avatar and project image empty or omit them. Never output [ASSET_OMITTED]. Keep supplied names and project titles exactly as written, even when other visible text uses a requested language. Do not add tags, categories, or sections merely to fill a template.` },
+      { role: 'system', content: `${BUILDER_INSTRUCTIONS}\nReturn one complete portfolio document, not JSON Patch. Use hero.variant "split-portrait" so the photo slot is always visible (unless the user explicitly requested a different variant). Always include non-empty primaryCta ("View Projects") and secondaryCta ("Contact Me") button labels. Always include ALL 6 sections in order: hero, about, projects, skills, experience, and contact (with clear section headings and empty "" or [] for any unprovided personal facts). For a new portfolio, no image or asset exists unless supplied: leave avatar and project image empty or omit them. Never output [ASSET_OMITTED]. Keep supplied names and project titles exactly as written, even when other visible text uses a requested language.` },
       { role: 'user', content: description },
     ],
   });

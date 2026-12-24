@@ -142,6 +142,33 @@ export function extractRepoImage(owner, repo, rawReadme = '') {
   return '';
 }
 
+function cleanReadmeText(rawText = '', repo = '') {
+  const normalized = String(rawText)
+    .replace(/\u0000/g, '')
+    .replace(/[\uFEFF\uFFFD]/g, '');
+
+  const cleanText = normalized
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    .replace(/\[!\[.*?\]\(.*?\)\]\(.*?\)/g, '')
+    .replace(/\[.*?\]\(.*?\)/g, '$1')
+    .replace(/#{1,6}\s+/g, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`.*?`/g, '')
+    .replace(/https?:\/\/[^\s]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleanText) return '';
+  const stripped = cleanText.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  const repoStripped = String(repo || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+  if (repoStripped && stripped === repoStripped) {
+    return '';
+  }
+
+  return cleanText.slice(0, 3500);
+}
+
 /**
  * Fetch README content snippet for a repository
  */
@@ -155,19 +182,7 @@ export async function fetchRepoReadme(owner, repo) {
     }
     if (res.ok) {
       const text = await res.text();
-      // Strip HTML tags, markdown badges, raw URLs, and code blocks to extract clean textual overview
-      const cleanText = text
-        .replace(/<[^>]*>/g, ' ') // Strip all HTML tags (div, p, img, a, span)
-        .replace(/!\[.*?\]\(.*?\)/g, '') // Remove markdown images
-        .replace(/\[!\[.*?\]\(.*?\)\]\(.*?\)/g, '') // Remove linked badges
-        .replace(/\[.*?\]\(.*?\)/g, '$1') // Convert markdown links to plain text
-        .replace(/#{1,6}\s+/g, '') // Remove headers
-        .replace(/```[\s\S]*?```/g, '') // Remove code blocks
-        .replace(/`.*?`/g, '') // Remove inline code
-        .replace(/https?:\/\/[^\s]+/g, '') // Remove raw URLs
-        .replace(/\s+/g, ' ') // Collapse whitespace
-        .trim();
-      return cleanText.slice(0, 3500);
+      return cleanReadmeText(text, repo);
     }
   } catch (e) {
     console.warn(`README not fetched for ${repo}:`, e.message);
@@ -188,18 +203,7 @@ export async function fetchRepoReadmeDetails(owner, repo) {
     if (res.ok) {
       const rawText = await res.text();
       const extractedImage = extractRepoImage(owner, repo, rawText);
-      const cleanSnippet = rawText
-        .replace(/<[^>]*>/g, ' ')
-        .replace(/!\[.*?\]\(.*?\)/g, '')
-        .replace(/\[!\[.*?\]\(.*?\)\]\(.*?\)/g, '')
-        .replace(/\[.*?\]\(.*?\)/g, '$1')
-        .replace(/#{1,6}\s+/g, '')
-        .replace(/```[\s\S]*?```/g, '')
-        .replace(/`.*?`/g, '')
-        .replace(/https?:\/\/[^\s]+/g, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 3500);
+      const cleanSnippet = cleanReadmeText(rawText, repo);
 
       return {
         cleanSnippet,

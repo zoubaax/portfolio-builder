@@ -1,4 +1,6 @@
 import { useBuilderChat } from '../hooks/useBuilderChat';
+import { requestBuilderClarify, requestSuggestPalettes } from '../services/builderService';
+import { isClearlyActionablePrompt, detectLocalClarification, isFrenchPrompt, resolveLanguage, isCustomOtherOption, isPlaceholderOtherText } from '../utils/clarificationHelper';
 import { createEmptySection, applyPortfolioTemplate } from '../utils/portfolioDefaults';
 import { stripPortfolioSecrets } from '../../../shared/portfolioSecurity';
 import React, { createContext, useContext, useState, useReducer, useCallback, useEffect, useRef } from 'react';
@@ -264,6 +266,7 @@ export const PortfolioProvider = ({ children }) => {
           chatMessagesRef.current = fallbackMessages;
         }
         setHasGeneratedFirstPortfolio(true);
+        clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
         fetchVersions(item.id);
         setIsHistoryOpen(false);
         navigate(`/studio/${item.id}`, { replace: true });
@@ -322,6 +325,7 @@ export const PortfolioProvider = ({ children }) => {
     setChatMessages([DEFAULT_WELCOME_MESSAGE]);
     chatMessagesRef.current = [DEFAULT_WELCOME_MESSAGE];
     setHasGeneratedFirstPortfolio(false);
+    clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
     setVersions([]);
     setIsHistoryOpen(false);
   }, [navigate, user]);
@@ -656,25 +660,56 @@ export const PortfolioProvider = ({ children }) => {
     }
   }, [history]);
 
-  // Update Section Data (used by inline text edits and inspector)
-  const updateSection = useCallback((sectionId, updater) => {
-    setPortfolio((current) => {
-      const updatedSections = current.sections.map((sec) => {
-        if (sec.id === sectionId) {
-          const newData = typeof updater === 'function' ? updater(sec.data) : { ...sec.data, ...updater };
-          return { ...sec, data: newData };
-        }
-        return sec;
-      });
-      const newState = { ...current, sections: updatedSections };
-      pushState(newState);
-      return newState;
+  const portfolioRef = useRef(portfolio);
+  useEffect(() => { portfolioRef.current = portfolio; }, [portfolio]);
+
+  // Update Section Data (used by inline text edits, inspector, and GitHub project sync)
+  const updateSection = useCallback((sectionId, updater, options = {}) => {
+    const basePortfolio = portfolioRef.current;
+    const updatedSections = basePortfolio.sections.map((sec) => {
+      if (sec.id === sectionId) {
+        const newData = typeof updater === 'function' ? updater(sec.data) : { ...sec.data, ...updater };
+        return { ...sec, data: newData };
+      }
+      return sec;
     });
-  }, [pushState]);
+    const newState = { ...basePortfolio, sections: updatedSections };
+    portfolioRef.current = newState;
+    pushState(newState);
+
+    if (options?.immediateSave) {
+      if (autoSaveTimeoutRef.current) clearTimeout(autoSaveTimeoutRef.current);
+      setSaveStatus('saving');
+      persistSession(newState, chatMessagesRef.current, options.note || 'Updated section').then((ok) => {
+        if (ok) {
+          try { lastSavedJsonRef.current = JSON.stringify(stripPortfolioSecrets(newState)); } catch {}
+          setSaveStatus('saved');
+          setTimeout(() => setSaveStatus((prev) => (prev === 'saved' ? 'idle' : prev)), 2200);
+        } else {
+          setSaveStatus('error');
+        }
+      }).catch(() => setSaveStatus('error'));
+    }
+  }, [pushState, persistSession]);
 
   // Direct Inline Field Update (e.g., 'tagline', 'title', 'name', 'bio')
   const updateSectionField = useCallback((sectionId, fieldPath, newValue) => {
     setPortfolio((current) => {
+      const targetSection = current.sections.find((sec) => sec.id === sectionId);
+      const isSocialSync =
+        fieldPath === 'socials' &&
+        (targetSection?.type === 'hero' || targetSection?.type === 'contact');
+
+      const normalizedSocialsArray = isSocialSync
+        ? Array.isArray(newValue)
+          ? newValue
+          : newValue && typeof newValue === 'object'
+          ? Object.entries(newValue)
+              .filter(([, url]) => Boolean(String(url || '').trim()))
+              .map(([platform, url]) => ({ platform, url: String(url).trim() }))
+          : []
+        : null;
+
       const updatedSections = current.sections.map((sec) => {
         if (sec.id === sectionId) {
           const dataCopy = { ...sec.data };
@@ -692,6 +727,23 @@ export const PortfolioProvider = ({ children }) => {
           }
           return { ...sec, data: dataCopy };
         }
+
+        if (isSocialSync && (sec.type === 'contact' || sec.type === 'hero')) {
+          const dataCopy = { ...sec.data };
+          if (Array.isArray(sec.data?.socials) || !sec.data?.socials) {
+            dataCopy.socials = normalizedSocialsArray;
+          }
+          if (sec.type === 'contact' && !dataCopy.email) {
+            const emailEntry = normalizedSocialsArray.find(
+              (s) => String(s?.platform || '').toLowerCase() === 'email' && s?.url
+            );
+            if (emailEntry) {
+              dataCopy.email = String(emailEntry.url).replace(/^mailto:/i, '');
+            }
+          }
+          return { ...sec, data: dataCopy };
+        }
+
         return sec;
       });
       const newState = { ...current, sections: updatedSections };
@@ -835,25 +887,384 @@ export const PortfolioProvider = ({ children }) => {
     if (themeId) setThemePreset(themeId);
   }, [setThemePreset]);
 
-  const sendChatMessage = useBuilderChat({ portfolio, isFreshSession, getAuthHeaders, pushState, persistSession, chatMessagesRef,
+  const authIdentity = React.useMemo(() => ({
+    name: user?.fullName || user?.firstName || detectedGithubUsername || '',
+    email: user?.primaryEmailAddress?.emailAddress || user?.emailAddresses?.[0]?.emailAddress || '',
+    avatar: effectiveAvatar || '',
+  }), [user?.fullName, user?.firstName, user?.primaryEmailAddress?.emailAddress, user?.emailAddresses, detectedGithubUsername, effectiveAvatar]);
+
+  const executeBuilderChat = useBuilderChat({ portfolio, isFreshSession, authIdentity, getAuthHeaders, pushState, persistSession, chatMessagesRef,
     setChatMessages, setIsGenerating, setCurrentPrompt, setStreamingCode, setActiveTasks, setActiveTab, setHasGeneratedFirstPortfolio });
 
-  const refineSectionWithAi = useCallback((sectionId, prompt) => sendChatMessage(prompt, { sectionId }), [sendChatMessage]);
+  const clarificationSessionRef = useRef({ originalPrompt: '', history: [], offerGithubImport: false, language: null, selectedPalette: null });
 
-  // Older saved chats may contain choice cards. Honor only the option explicitly selected.
-  const handleSelectStepOption = useCallback((msgId, step, option) => {
+  const isEffectiveFreshPortfolio = useCallback((targetPortfolio) => {
+    if (isFreshSession || !targetPortfolio?.sections?.length) return true;
+    const hero = targetPortfolio.sections.find((s) => s.type === 'hero')?.data;
+    const about = targetPortfolio.sections.find((s) => s.type === 'about')?.data;
+    const projects = targetPortfolio.sections.find((s) => s.type === 'projects')?.data?.projects;
+    const experience = targetPortfolio.sections.find((s) => s.type === 'experience')?.data?.items;
+    const skills = targetPortfolio.sections.find((s) => s.type === 'skills')?.data?.categories;
+    const hasHeroContent = Boolean(hero?.name?.trim() || hero?.title?.trim() || hero?.tagline?.trim());
+    const hasBio = Array.isArray(about?.bio) ? about.bio.some((b) => b?.trim()) : Boolean(about?.bio?.trim());
+    const hasItems = (Array.isArray(projects) && projects.length > 0)
+      || (Array.isArray(experience) && experience.length > 0)
+      || (Array.isArray(skills) && skills.length > 0);
+    return !hasHeroContent && !hasBio && !hasItems;
+  }, [isFreshSession]);
+
+  const presentClarificationStep = useCallback(async ({ prompt, clarifyResult, displayPrompt, isInitialStep = false, language = null, replaceMessageId = null }) => {
+    const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const now = Date.now();
+    const resolvedLang = resolveLanguage(clarificationSessionRef.current.originalPrompt || prompt, language || clarificationSessionRef.current.language);
+    let palettes = clarifyResult.palettes || null;
+    if (clarifyResult.stepType === 'color' && !palettes) {
+      const suggested = await requestSuggestPalettes({ prompt, getAuthHeaders });
+      if (suggested?.palettes?.length) palettes = suggested.palettes;
+    }
+
+    const userMsg = !replaceMessageId && displayPrompt
+      ? [{ id: `msg-user-${now}`, role: 'user', text: displayPrompt, timestamp: stamp() }]
+      : [];
+    const assistantMsg = {
+      id: `msg-clarify-${now + 1}`,
+      role: 'assistant',
+      type: 'interactive_step',
+      step: clarificationSessionRef.current.history.length + 1,
+      stepType: clarifyResult.stepType || 'clarification',
+      multiSelect: Boolean(clarifyResult.multiSelect),
+      questionMessage: clarifyResult.questionMessage,
+      text: clarifyResult.questionMessage,
+      options: clarifyResult.options || [],
+      palettes,
+      originalPrompt: clarificationSessionRef.current.originalPrompt || prompt,
+      language: resolvedLang,
+      action: clarifyResult.offerGithubImport ? 'open_projects' : undefined,
+      isResolved: false,
+      timestamp: stamp(),
+    };
+
+    const baseMessages = replaceMessageId
+      ? chatMessagesRef.current.map((m) => (m.id === replaceMessageId ? assistantMsg : m))
+      : [...chatMessagesRef.current, ...userMsg, assistantMsg];
+
+    chatMessagesRef.current = baseMessages;
+    setChatMessages(baseMessages);
+    setActiveTab('chat');
+  }, [getAuthHeaders]);
+
+  const sendChatMessage = useCallback(async (prompt, options = {}) => {
+    if (!prompt?.trim()) return;
+    const trimmed = prompt.trim();
+
+    // Direct execution when targeted section edit or explicitly bypassing clarification
+    if (options.skipClarify || options.sectionId) {
+      clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+      return executeBuilderChat(trimmed, options);
+    }
+
+    // If user typed a reply while an interactive clarification card is awaiting an answer,
+    // treat their typed text as the answer to that pending question.
+    const pendingCard = [...chatMessagesRef.current].reverse().find(
+      (m) => m.role === 'assistant' && (m.type === 'interactive_step' || m.type === 'color_palette_selector') && !m.isResolved
+    );
+    if (pendingCard) {
+      if (/^(cancel|annuler|stop|never\s*mind)$/i.test(trimmed)) {
+        const cancelLabel = clarificationSessionRef.current.language === 'fr' ? 'Annulé' : 'Cancelled';
+        const cancelled = chatMessagesRef.current.map(item =>
+          item.id === pendingCard.id ? { ...item, isResolved: true, selectedOption: cancelLabel } : item
+        );
+        chatMessagesRef.current = cancelled;
+        setChatMessages(cancelled);
+        clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+        return;
+      }
+      if (isPlaceholderOtherText(trimmed)) {
+        return;
+      }
+      return handleSelectStepOptionRef.current?.(pendingCard.id, pendingCard.step || 1, {
+        id: 'custom-reply',
+        label: trimmed,
+        value: trimmed,
+        isCustomValue: true,
+      });
+    }
+
+    if (isClearlyActionablePrompt(trimmed)) {
+      clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+      return executeBuilderChat(trimmed, options);
+    }
+
+    const effectiveFresh = isEffectiveFreshPortfolio(portfolio);
+    const sessionLanguage = resolveLanguage(trimmed);
+
+    const localClarify = detectLocalClarification({
+      prompt: trimmed,
+      isFreshSession: effectiveFresh,
+      conversationHistory: [],
+      portfolio,
+      language: sessionLanguage,
+    });
+
+    // Show instant user message + thinking indicator while backend clarifies/suggests palettes
+    const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const loadingId = `msg-clarify-loading-${Date.now()}`;
+    const userDisplay = options.displayText || trimmed;
+    const withLoading = [
+      ...chatMessagesRef.current,
+      { id: `msg-user-${Date.now()}`, role: 'user', text: userDisplay, timestamp: stamp() },
+      {
+        id: loadingId,
+        role: 'assistant',
+        text: sessionLanguage === 'fr' ? 'Analyse de votre demande...' : 'Analyzing your profile...',
+        isLoading: true,
+        timestamp: stamp(),
+      },
+    ];
+    chatMessagesRef.current = withLoading;
+    setChatMessages(withLoading);
+
+    // Analyze ambiguity / missing context via backend AI (with deterministic guard)
+    clarificationSessionRef.current = { originalPrompt: trimmed, history: [], offerGithubImport: false, language: sessionLanguage };
+    setIsGenerating(true);
+    setActiveTab('chat');
+    let clarifyResult = null;
+    try {
+      clarifyResult = await requestBuilderClarify({
+        prompt: trimmed,
+        portfolio,
+        isFreshSession: effectiveFresh,
+        language: sessionLanguage,
+        conversationHistory: [],
+        getAuthHeaders,
+      });
+    } catch {
+      clarifyResult = null;
+    }
+
+    if (
+      !clarifyResult ||
+      (clarifyResult.status !== 'clarify' && localClarify?.status === 'clarify') ||
+      (clarifyResult.status === 'clarify' && clarifyResult.stepType === 'role' && localClarify?.status === 'clarify' && localClarify.stepType !== 'role')
+    ) {
+      clarifyResult = localClarify;
+    }
+
+    if (clarifyResult?.status === 'clarify') {
+      if (clarifyResult.offerGithubImport) {
+        clarificationSessionRef.current.offerGithubImport = true;
+      }
+      await presentClarificationStep({
+        prompt: trimmed,
+        clarifyResult,
+        displayPrompt: userDisplay,
+        isInitialStep: true,
+        language: sessionLanguage,
+        replaceMessageId: loadingId,
+      });
+      setIsGenerating(false);
+      return;
+    }
+
+    // Remove temporary loading bubble before executeBuilderChat adds its own user/loading pair
+    const cleanedMessages = chatMessagesRef.current.filter((m) => m.id !== loadingId && !m.id.startsWith('msg-user-'));
+    const idxBeforeLoading = withLoading.length - 2;
+    chatMessagesRef.current = withLoading.slice(0, idxBeforeLoading);
+    setChatMessages(chatMessagesRef.current);
+    setIsGenerating(false);
+
+    clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+    return executeBuilderChat(clarifyResult?.refinedPrompt || trimmed, {
+      ...options,
+      displayText: userDisplay,
+    });
+  }, [executeBuilderChat, portfolio, isEffectiveFreshPortfolio, getAuthHeaders, presentClarificationStep]);
+
+  const refineSectionWithAi = useCallback((sectionId, prompt) => executeBuilderChat(prompt, { sectionId }), [executeBuilderChat]);
+
+  const handleSelectStepOptionRef = useRef(null);
+
+  const handleSelectStepOption = useCallback(async (msgId, _step, option) => {
     const message = chatMessagesRef.current.find(item => item.id === msgId);
-    const original = message?.originalPrompt || '';
-    const selected = typeof option === 'string' ? option : JSON.stringify(option);
-    const next = chatMessagesRef.current.map(item => item.id === msgId ? { ...item, isResolved: true } : item);
-    chatMessagesRef.current = next;
-    setChatMessages(next);
-    return sendChatMessage(`${original}\nUser-selected preference: ${selected}`);
-  }, [sendChatMessage]);
+    if (!message || message.isResolved) return;
+    const isObj = option && typeof option === 'object';
+    if (!isObj || !option.isCustomValue) {
+      if (isCustomOtherOption(option)) return;
+    }
+    const original = message?.originalPrompt || clarificationSessionRef.current.originalPrompt || '';
+    const rawLabel = isObj ? (option.label || option.baseName || option.name || option.title || option.value || '') : String(option ?? '');
+    const label = rawLabel.trim();
+    if (!label || isPlaceholderOtherText(label)) return;
+    const value = isObj
+      ? (option.bg ? `${option.name || option.baseName} (bg: ${option.bg}, surface: ${option.surface}, textPrimary: ${option.textPrimary}, textSecondary: ${option.textSecondary}, accent: ${option.accent})` : (option.value || label))
+      : label;
+
+    const resolvedMessages = chatMessagesRef.current.map(item =>
+      item.id === msgId
+        ? { ...item, isResolved: true, selectedOption: label, ...(isObj && option.bg ? { selectedPaletteData: option } : {}) }
+        : item
+    );
+    chatMessagesRef.current = resolvedMessages;
+    setChatMessages(resolvedMessages);
+
+    if (isObj && (option.action === 'open_projects' || option.id === 'import-github')) {
+      clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+      setViewMode('projects');
+      return;
+    }
+
+    const sessionLanguage = message?.language || clarificationSessionRef.current.language || resolveLanguage(original);
+    const updatedHistory = [
+      ...clarificationSessionRef.current.history,
+      {
+        question: message?.questionMessage || message?.text || '',
+        answer: label,
+        value,
+        stepType: message?.stepType || 'clarification',
+      },
+    ];
+    const selectedPaletteObj = isObj && option.bg ? option : clarificationSessionRef.current.selectedPalette;
+    clarificationSessionRef.current = {
+      originalPrompt: original,
+      history: updatedHistory,
+      offerGithubImport: clarificationSessionRef.current.offerGithubImport || Boolean(message?.action === 'open_projects'),
+      language: sessionLanguage,
+      selectedPalette: selectedPaletteObj,
+    };
+
+    const effectiveFresh = isEffectiveFreshPortfolio(portfolio);
+
+    const localNext = detectLocalClarification({
+      prompt: original,
+      isFreshSession: effectiveFresh,
+      conversationHistory: updatedHistory,
+      portfolio,
+      language: sessionLanguage,
+    });
+
+    // Show immediate user choice + thinking dots so the UI never looks frozen between steps
+    const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const loadingId = `msg-step-loading-${Date.now()}`;
+    const baseBeforeStep = chatMessagesRef.current;
+    const withStepLoading = [
+      ...baseBeforeStep,
+      { id: `msg-user-${Date.now()}`, role: 'user', text: label, timestamp: stamp() },
+      {
+        id: loadingId,
+        role: 'assistant',
+        text: sessionLanguage === 'fr' ? 'Préparation de l’étape suivante...' : 'Preparing next step...',
+        isLoading: true,
+        timestamp: stamp(),
+      },
+    ];
+    chatMessagesRef.current = withStepLoading;
+    setChatMessages(withStepLoading);
+
+    setIsGenerating(true);
+    let nextResult = null;
+    try {
+      nextResult = await requestBuilderClarify({
+        prompt: original,
+        portfolio,
+        isFreshSession: effectiveFresh,
+        language: sessionLanguage,
+        conversationHistory: updatedHistory.map(h => ({ question: h.question, answer: `${h.answer} (${h.value})` })),
+        getAuthHeaders,
+      });
+    } catch {
+      nextResult = null;
+    }
+
+    const answeredStepTypes = new Set(updatedHistory.map((h) => h.stepType).filter(Boolean));
+    if (
+      !nextResult ||
+      (nextResult.status !== 'clarify' && localNext?.status === 'clarify') ||
+      (nextResult.status === 'clarify' && answeredStepTypes.has(nextResult.stepType))
+    ) {
+      nextResult = localNext;
+    }
+
+    if (nextResult?.status === 'clarify') {
+      if (nextResult.offerGithubImport) {
+        clarificationSessionRef.current.offerGithubImport = true;
+      }
+      await presentClarificationStep({
+        prompt: original,
+        clarifyResult: nextResult,
+        displayPrompt: label,
+        isInitialStep: false,
+        language: sessionLanguage,
+        replaceMessageId: loadingId,
+      });
+      setIsGenerating(false);
+      return;
+    }
+
+    // Restore messages before executeBuilderChat adds its own user + generation bubble
+    chatMessagesRef.current = baseBeforeStep;
+    setChatMessages(baseBeforeStep);
+    setIsGenerating(false);
+
+    const shouldOfferGithub = clarificationSessionRef.current.offerGithubImport || Boolean(nextResult?.offerGithubImport);
+    const chosenPalette = clarificationSessionRef.current.selectedPalette;
+    const rawFinalPrompt = nextResult?.refinedPrompt
+      || `${original}\nClarified context: ${updatedHistory.map(h => `${h.stepType}: ${h.value}`).join('; ')}`;
+    const authHint = authIdentity.name && !rawFinalPrompt.toLowerCase().includes(authIdentity.name.toLowerCase())
+      ? ` Owner name: ${authIdentity.name}.`
+      : '';
+    const finalPrompt = `${rawFinalPrompt}${authHint}`;
+    clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null, selectedPalette: null };
+
+    const updatedPortfolio = await executeBuilderChat(finalPrompt, {
+      displayText: label,
+      skipClarify: true,
+      selectedPalette: chosenPalette,
+      language: sessionLanguage,
+    });
+
+    if (updatedPortfolio && shouldOfferGithub) {
+      const isFr = sessionLanguage === 'fr';
+      const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const ghMsg = {
+        id: `msg-gh-${Date.now()}`,
+        role: 'assistant',
+        text: isFr
+          ? 'Souhaitez-vous importer vos vrais projets depuis GitHub pour enrichir la section Projets ?'
+          : 'Would you like to import your real repositories from GitHub to populate your Projects section?',
+        action: 'open_projects',
+        timestamp: stamp(),
+      };
+      const withGh = [...chatMessagesRef.current, ghMsg];
+      chatMessagesRef.current = withGh;
+      setChatMessages(withGh);
+    }
+  }, [executeBuilderChat, portfolio, isEffectiveFreshPortfolio, getAuthHeaders, presentClarificationStep]);
+
+  useEffect(() => {
+    handleSelectStepOptionRef.current = handleSelectStepOption;
+  }, [handleSelectStepOption]);
+
   const handleConfirmPalette = useCallback((msgId, originalPrompt, selectedPalette) => {
-    return sendChatMessage(`${originalPrompt}\nUser-selected palette: ${JSON.stringify(selectedPalette)}`);
-  }, [sendChatMessage]);
-  const handleSkipPalette = useCallback((msgId, originalPrompt) => sendChatMessage(originalPrompt), [sendChatMessage]);
+    return handleSelectStepOption(msgId, 1, selectedPalette);
+  }, [handleSelectStepOption]);
+
+  const handleSkipPalette = useCallback((msgId, originalPrompt) => {
+    const message = chatMessagesRef.current.find(item => item.id === msgId);
+    if (!message || message.isResolved) return;
+    const isFr = (message?.language || clarificationSessionRef.current.language) === 'fr';
+    const resolved = chatMessagesRef.current.map(item =>
+      item.id === msgId ? { ...item, isResolved: true, selectedOption: isFr ? 'Appliqué tel quel' : 'Applied as-is' } : item
+    );
+    chatMessagesRef.current = resolved;
+    setChatMessages(resolved);
+    const priorHistory = clarificationSessionRef.current.history;
+    const basePrompt = originalPrompt || clarificationSessionRef.current.originalPrompt || '';
+    const summary = priorHistory.length > 0
+      ? `${basePrompt}\nClarified context: ${priorHistory.map(h => `${h.stepType}: ${h.value}`).join('; ')}`
+      : basePrompt;
+    clarificationSessionRef.current = { originalPrompt: '', history: [], offerGithubImport: false, language: null };
+    return executeBuilderChat(summary, { skipClarify: true });
+  }, [executeBuilderChat]);
 
   return (
     <PortfolioContext.Provider

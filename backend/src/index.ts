@@ -1,3 +1,4 @@
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -106,7 +107,7 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Start Server (only when running as standalone process, not in Vercel serverless)
 if (!process.env.VERCEL) {
-  app.listen(PORT, () => {
+  http.createServer({ maxHeaderSize: 65536 }, app).listen(PORT, () => {
     console.log(`🚀 Portfolify API server running on http://localhost:${PORT}`);
     console.log(`⚡ AI Copilot Router ready (Default provider: ${process.env.DEFAULT_AI_PROVIDER || 'groq'})`);
   });

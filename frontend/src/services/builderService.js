@@ -2,6 +2,42 @@ import { builderContext, stripPortfolioSecrets } from '../../../shared/portfolio
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:5050' : '');
 
+export async function requestBuilderClarify({ prompt, portfolio, isFreshSession, language, conversationHistory = [], getAuthHeaders }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/ai/clarify`, {
+      method: 'POST',
+      headers: await getAuthHeaders(),
+      body: JSON.stringify({
+        prompt,
+        ...(portfolio ? { portfolio: builderContext(portfolio) } : {}),
+        isFreshSession: Boolean(isFreshSession),
+        ...(language ? { language } : {}),
+        conversationHistory,
+      }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.success || !result.data) return null;
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
+export async function requestSuggestPalettes({ prompt, getAuthHeaders }) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/ai/suggest-palettes`, {
+      method: 'POST',
+      headers: await getAuthHeaders(),
+      body: JSON.stringify({ prompt }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.success || !Array.isArray(result.data?.palettes)) return null;
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
 export async function requestBuilderGenerate({ description, getAuthHeaders }) {
   const response = await fetch(`${API_BASE_URL}/api/v1/ai/generate`, {
     method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify({ description }),

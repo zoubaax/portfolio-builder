@@ -38,7 +38,17 @@ describe('builder chat state transitions', () => {
     await act(async () => { await result.current('María de la Cruz, illustration student. No job history.'); });
     expect(mocks.generate).toHaveBeenCalledWith({ description: 'María de la Cruz, illustration student. No job history.', getAuthHeaders: args.getAuthHeaders });
     expect(mocks.request).not.toHaveBeenCalled();
-    expect(args.pushState).toHaveBeenCalledWith(generated);
+    expect(args.pushState).toHaveBeenCalledWith(expect.objectContaining({
+      meta: expect.objectContaining({ title: expect.stringContaining('María de la Cruz') }),
+      sections: expect.arrayContaining([
+        expect.objectContaining({ type: 'hero', data: expect.objectContaining({ name: 'María de la Cruz' }) }),
+        expect.objectContaining({ type: 'about' }),
+        expect.objectContaining({ type: 'projects' }),
+        expect.objectContaining({ type: 'skills' }),
+        expect.objectContaining({ type: 'experience' }),
+        expect.objectContaining({ type: 'contact' }),
+      ]),
+    }));
   });
 
   it('applies the returned names and project removal without regex overrides or restoration', async () => {
