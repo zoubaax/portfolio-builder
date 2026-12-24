@@ -19,8 +19,8 @@ export const aiController = {
     const startTime = Date.now();
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { portfolio, prompt, provider, byokKey, sectionId } = req.body;
-    const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
+    let activeProvider = provider || 'nvidia';
+    let activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     if (!portfolio || !prompt) {
       return sendError(res, 'BAD_REQUEST', 'Missing portfolio schema or prompt', 400);
@@ -36,7 +36,14 @@ export const aiController = {
       const updatedPortfolio = await streamAiEdit(
         portfolio,
         prompt,
-        { provider, byokKey },
+        {
+          provider,
+          byokKey,
+          onProviderSelected: ({ provider: selectedProvider, model: selectedModel }) => {
+            activeProvider = selectedProvider;
+            activeModel = selectedModel;
+          },
+        },
         (chunk) => {
           res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
         },
@@ -85,8 +92,8 @@ export const aiController = {
     const startTime = Date.now();
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { description, provider, byokKey } = req.body;
-    const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
+    let activeProvider = provider || 'nvidia';
+    let activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!description?.trim()) {
@@ -96,6 +103,10 @@ export const aiController = {
       const generatedSchema = await generatePortfolioFromPrompt(description, {
         provider,
         byokKey,
+        onProviderSelected: ({ provider: selectedProvider, model: selectedModel }) => {
+          activeProvider = selectedProvider;
+          activeModel = selectedModel;
+        },
       });
 
       const promptTok = estimateTokens(description);
@@ -178,8 +189,8 @@ export const aiController = {
     const startTime = Date.now();
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { name, owner, language, topics, rawDescription, readmeContent, provider, byokKey } = req.body;
-    const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
+    let activeProvider = provider || 'nvidia';
+    let activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!name) {
@@ -195,7 +206,14 @@ export const aiController = {
           rawDescription,
           readmeContent,
         },
-        { provider, byokKey }
+        {
+          provider,
+          byokKey,
+          onProviderSelected: ({ provider: selectedProvider, model: selectedModel }) => {
+            activeProvider = selectedProvider;
+            activeModel = selectedModel;
+          },
+        }
       );
 
       const promptTok = estimateTokens(readmeContent || rawDescription || name);
@@ -233,15 +251,22 @@ export const aiController = {
     const startTime = Date.now();
     const userId = (req as any).auth?.userId || req.body.userId || null;
     const { prompt, provider, byokKey } = req.body;
-    const activeProvider = provider || process.env.DEFAULT_AI_PROVIDER || 'nvidia';
-    const activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
+    let activeProvider = provider || 'nvidia';
+    let activeModel = process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL;
 
     try {
       if (!prompt || typeof prompt !== 'string') {
         return sendError(res, 'BAD_REQUEST', 'Prompt string is required', 400);
       }
 
-      const result = await suggestPalettesForPrompt(prompt, { provider, byokKey });
+      const result = await suggestPalettesForPrompt(prompt, {
+        provider,
+        byokKey,
+        onProviderSelected: ({ provider: selectedProvider, model: selectedModel }) => {
+          activeProvider = selectedProvider;
+          activeModel = selectedModel;
+        },
+      });
 
       const promptTok = estimateTokens(prompt);
       const compTok = estimateTokens(JSON.stringify(result));

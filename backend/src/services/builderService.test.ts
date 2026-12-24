@@ -138,4 +138,57 @@ describe('P1 builder request fidelity and failure boundaries', () => {
     vi.stubEnv('GROQ_API_KEY', '');
     expect(await summarizeProjectWithAi({ name: 'my-project' }, { provider: 'groq' })).toMatchObject({ title: 'My Project', description: '', tags: [], metrics: '' });
   });
+
+  it('prioritizes NVIDIA first when no provider is specified even if DEFAULT_AI_PROVIDER is groq', async () => {
+    vi.stubEnv('DEFAULT_AI_PROVIDER', 'groq');
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
+    vi.stubEnv('MISTRAL_API_KEY', 'mistral-test');
+    vi.stubEnv('GROQ_API_KEY', 'groq-test');
+    vi.stubEnv('NVIDIA_MODEL', '');
+
+    expect(getAiClient()?.provider).toBe('nvidia');
+    expect(getAiClient()?.model).toBe('nvidia/nemotron-3.5-bolt-e4b');
+  });
+
+  it('automatically fails over from NVIDIA to Mistral and Groq when upstream providers fail', async () => {
+    vi.stubEnv('DEFAULT_AI_PROVIDER', 'groq');
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
+    vi.stubEnv('MISTRAL_API_KEY', 'mistral-test');
+    vi.stubEnv('GROQ_API_KEY', 'groq-test');
+
+    const expected = fixture();
+    mocks.create
+      .mockRejectedValueOnce(new Error('404 NVIDIA model unavailable'))
+      .mockRejectedValueOnce(new Error('429 Mistral rate limit'))
+      .mockResolvedValueOnce({ choices: [{ message: { content: JSON.stringify(expected) } }] });
+
+    const usedProviders: string[] = [];
+    const result = await generatePortfolioFromPrompt('Build my portfolio', {
+      onProviderSelected: ({ provider }) => usedProviders.push(provider),
+    });
+
+    expect(result).toEqual(expected);
+    expect(usedProviders).toEqual(['nvidia', 'mistral', 'groq']);
+    expect(mocks.create).toHaveBeenCalledTimes(3);
+  });
+
+  it('automatically fails over during streamAiEdit and succeeds on the first working provider', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
+    vi.stubEnv('MISTRAL_API_KEY', 'mistral-test');
+    vi.stubEnv('GROQ_API_KEY', '');
+
+    mocks.create.mockRejectedValueOnce(new Error('NVIDIA timeout'));
+    stream([{ op: 'replace', path: '/theme/palette/bg', value: '#111111' }]);
+
+    const usedProviders: string[] = [];
+    const result = await streamAiEdit(
+      fixture(),
+      'Darken background',
+      { onProviderSelected: ({ provider }) => usedProviders.push(provider) },
+      vi.fn()
+    );
+
+    expect(result.theme.palette.bg).toBe('#111111');
+    expect(usedProviders).toEqual(['nvidia', 'mistral']);
+  });
 });

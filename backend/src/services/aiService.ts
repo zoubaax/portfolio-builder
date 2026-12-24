@@ -4,81 +4,133 @@ import { aiUsageService, estimateTokens } from './aiUsageService.js';
 import OpenAI from 'openai';
 import dotenv from 'dotenv';
 import { editPortfolio, generatePortfolio } from './builderService.js';
-import { DEFAULT_NVIDIA_MODEL, NVIDIA_CHAT_MODELS } from '../config/aiModels.js';
+import {
+  DEFAULT_AI_FAILOVER_ORDER,
+  DEFAULT_GROQ_MODEL,
+  DEFAULT_MISTRAL_MODEL,
+  DEFAULT_NVIDIA_MODEL,
+  DEFAULT_OPENAI_MODEL,
+  NVIDIA_CHAT_MODELS,
+} from '../config/aiModels.js';
 export { stripHeavyBase64 } from './builderService.js';
 
 dotenv.config();
 
-export type AiProvider = 'groq' | 'mistral' | 'nvidia' | 'byok';
+export type AiProvider = 'groq' | 'mistral' | 'nvidia' | 'openai' | 'byok';
 
 interface AiClientConfig {
   provider?: AiProvider;
   byokKey?: string;
   byokBaseUrl?: string;
   byokModel?: string;
+  onProviderSelected?: (meta: { provider: string; model: string }) => void;
 }
 
-/**
- * Creates an OpenAI-compatible client configured for Groq, Mistral, NVIDIA NIM, or custom BYOK
- */
-export const getAiClient = (config: AiClientConfig = {}) => {
-  const provider = config.provider || (process.env.DEFAULT_AI_PROVIDER as AiProvider) || 'groq';
+type ResolvedAiClient = {
+  client: OpenAI;
+  model: string;
+  provider: AiProvider;
+};
 
-  // 1. User BYOK (Bring Your Own Key)
-  if (provider === 'byok' && config.byokKey) {
+const SERVER_PROVIDER_CONFIG: Record<Exclude<AiProvider, 'byok'>, () => { apiKey?: string; baseURL?: string; model: string }> = {
+  nvidia: () => ({
+    apiKey: process.env.NVIDIA_API_KEY,
+    baseURL: 'https://integrate.api.nvidia.com/v1',
+    model: process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
+  }),
+  mistral: () => ({
+    apiKey: process.env.MISTRAL_API_KEY,
+    baseURL: 'https://api.mistral.ai/v1',
+    model: DEFAULT_MISTRAL_MODEL,
+  }),
+  groq: () => ({
+    apiKey: process.env.GROQ_API_KEY,
+    baseURL: 'https://api.groq.com/openai/v1',
+    model: DEFAULT_GROQ_MODEL,
+  }),
+  openai: () => ({
+    apiKey: process.env.OPENAI_API_KEY,
+    model: DEFAULT_OPENAI_MODEL,
+  }),
+};
+
+function resolveSingleAiClient(provider: AiProvider, config: AiClientConfig = {}): ResolvedAiClient | null {
+  if (provider === 'byok') {
+    if (!config.byokKey) return null;
     return {
       client: new OpenAI({
         apiKey: config.byokKey,
         baseURL: config.byokBaseUrl || 'https://api.groq.com/openai/v1',
       }),
-      model: config.byokModel || 'llama-3.3-70b-versatile',
+      model: config.byokModel || DEFAULT_GROQ_MODEL,
       provider: 'byok',
     };
   }
 
-  // 2. Mistral AI ($50 credit available)
-  if (provider === 'mistral' && process.env.MISTRAL_API_KEY) {
-    return {
-      client: new OpenAI({
-        apiKey: process.env.MISTRAL_API_KEY,
-        baseURL: 'https://api.mistral.ai/v1',
-      }),
-      model: 'mistral-large-latest',
-      provider: 'mistral',
-    };
+  const entry = SERVER_PROVIDER_CONFIG[provider]?.();
+  if (!entry?.apiKey) return null;
+
+  return {
+    client: new OpenAI({
+      apiKey: entry.apiKey,
+      ...(entry.baseURL ? { baseURL: entry.baseURL } : {}),
+    }),
+    model: config.byokModel || entry.model,
+    provider,
+  };
+}
+
+/**
+ * Returns all candidate AI clients in failover order.
+ * - Explicit `config.provider` (including 'byok'): returns only that provider (strict isolation).
+ * - Unspecified `config.provider`: prioritizes NVIDIA first, then Mistral, Groq, and OpenAI.
+ */
+export const getFailoverClients = (config: AiClientConfig = {}): ResolvedAiClient[] => {
+  if (config.provider) {
+    const single = resolveSingleAiClient(config.provider, config);
+    return single ? [single] : [];
   }
 
-  // 3. NVIDIA NIM (Nemotron 3 Ultra 550B & Lightning 30B)
-  if (provider === 'nvidia' && process.env.NVIDIA_API_KEY) {
-    return {
-      client: new OpenAI({
-        apiKey: process.env.NVIDIA_API_KEY,
-        baseURL: 'https://integrate.api.nvidia.com/v1',
-      }),
-      model: config.byokModel || process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
-      provider: 'nvidia',
-    };
-  }
-
-  // 4. Groq (Ultra-fast inference default)
-  if (provider === 'groq' && process.env.GROQ_API_KEY) {
-    return {
-      client: new OpenAI({
-        apiKey: process.env.GROQ_API_KEY,
-        baseURL: 'https://api.groq.com/openai/v1',
-      }),
-      model: 'llama-3.3-70b-versatile',
-      provider: 'groq',
-    };
-  }
-
-  // Missing provider configuration is handled explicitly by the calling service.
-  return null;
+  return DEFAULT_AI_FAILOVER_ORDER
+    .map((p) => resolveSingleAiClient(p, config))
+    .filter((client): client is ResolvedAiClient => client !== null);
 };
+
+/**
+ * Creates an OpenAI-compatible client configured for NVIDIA NIM (primary), Mistral, Groq, OpenAI, or BYOK
+ */
+export const getAiClient = (config: AiClientConfig = {}): ResolvedAiClient | null =>
+  getFailoverClients(config)[0] || null;
+
+/**
+ * Executes an AI operation with automatic failover across configured providers.
+ */
+async function runWithAiFailover<T>(
+  config: AiClientConfig,
+  runner: (ai: ResolvedAiClient) => Promise<T>
+): Promise<T> {
+  const candidates = getFailoverClients(config);
+  if (candidates.length === 0) {
+    throw new SecurityError('AI_CONFIGURATION_REQUIRED', 'Configure an AI provider before using the builder.');
+  }
+
+  let lastError: unknown;
+  for (const candidate of candidates) {
+    config.onProviderSelected?.({ provider: candidate.provider, model: candidate.model });
+    try {
+      return await runner(candidate);
+    } catch (err: any) {
+      lastError = err;
+      console.warn(`[AI Failover] Provider ${candidate.provider} (${candidate.model}) failed:`, err?.message || err);
+    }
+  }
+
+  throw lastError;
+}
 
 /** Builder operations share one factual-content policy and atomic validation. */
 export const streamAiEdit = (currentPortfolio: any, userPrompt: string, config: AiClientConfig = {}, onChunk: (text: string) => void, sectionId?: string) =>
-  editPortfolio(getAiClient(config), currentPortfolio, userPrompt, onChunk, sectionId);
+  runWithAiFailover(config, (ai) => editPortfolio(ai, currentPortfolio, userPrompt, onChunk, sectionId));
 
 /**
  * Robust JSON extractor that handles markdown wrappers, preambles, and code blocks
@@ -117,7 +169,7 @@ function extractJson(text: string): any {
 }
 
 export const generatePortfolioFromPrompt = (userDescription: string, config: AiClientConfig = {}) =>
-  generatePortfolio(getAiClient(config), userDescription);
+  runWithAiFailover(config, (ai) => generatePortfolio(ai, userDescription));
 
 export interface SummarizeProjectParams {
   name: string;
@@ -151,7 +203,7 @@ export const generateImagePromptWithAi = async (
   config: AiClientConfig = {}
 ): Promise<string> => {
   const { title, description = '', tags = [] } = params;
-  const ai = getAiClient(config);
+  const candidates = getFailoverClients(config);
 
   // Preserve rich README context up to 3500 chars so LLM truly understands the project
   const cleanDesc = (description || '')
@@ -167,7 +219,7 @@ export const generateImagePromptWithAi = async (
 
   const cleanFallbackPrompt = `Abstract editorial illustration inspired by the supplied project title "${title}". Do not depict an interface, text, metrics, people, or project capabilities that were not supplied.`;
 
-  if (!ai) {
+  if (candidates.length === 0) {
     return cleanFallbackPrompt;
   }
 
@@ -184,20 +236,23 @@ ${cleanDesc || title}
 Génère directement le prompt d'image FLUX.1 en anglais :`;
 
   try {
-    const response = await ai.client.chat.completions.create({
-      model: ai.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature: 0.3,
-      max_tokens: 180,
-    });
+    return await runWithAiFailover(config, async (ai) => {
+      const response = await ai.client.chat.completions.create({
+        model: ai.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.3,
+        max_tokens: 180,
+      });
 
-    const rawPrompt = response.choices[0]?.message?.content?.trim();
-    if (rawPrompt && rawPrompt.length > 20) {
-      return rawPrompt.replace(/^["']|["']$/g, '').trim();
-    }
+      const rawPrompt = response.choices[0]?.message?.content?.trim();
+      if (rawPrompt && rawPrompt.length > 20) {
+        return rawPrompt.replace(/^["']|["']$/g, '').trim();
+      }
+      throw new Error('Empty image prompt response');
+    });
   } catch (err) {
     console.warn('AI image prompt generation error, using clean fallback:', err);
   }
@@ -214,7 +269,7 @@ export const summarizeProjectWithAi = async (
   config: AiClientConfig = {}
 ): Promise<SummarizeProjectResult> => {
   const { name, language, topics = [], rawDescription = '', readmeContent = '' } = params;
-  const ai = getAiClient(config);
+  const candidates = getFailoverClients(config);
 
   const cleanTitleFallback = name.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const fallbackResult: SummarizeProjectResult = {
@@ -225,7 +280,7 @@ export const summarizeProjectWithAi = async (
     imagePrompt: `Abstract editorial illustration inspired by the supplied project title "${cleanTitleFallback}". No invented interface, text, metrics, or capabilities.`,
   };
 
-  if (!ai) {
+  if (candidates.length === 0) {
     return fallbackResult;
   }
 
@@ -264,29 +319,32 @@ ${cleanReadme || 'No README provided. Rely on repository name, language, and top
 Synthesize the portfolio project summary and visual prompt JSON now.`;
 
   try {
-    const response = await ai.client.chat.completions.create({
-      model: ai.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      temperature: 0.2,
+    return await runWithAiFailover(config, async (ai) => {
+      const response = await ai.client.chat.completions.create({
+        model: ai.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.2,
+      });
+
+      const content = response.choices[0]?.message?.content || '';
+      const parsed = extractJson(content);
+
+      if (parsed && typeof parsed === 'object') {
+        return {
+          title: (parsed.title && typeof parsed.title === 'string' && parsed.title.trim()) ? parsed.title.trim() : cleanTitleFallback,
+          description: (parsed.description && typeof parsed.description === 'string' && parsed.description.trim()) ? parsed.description.trim() : fallbackResult.description,
+          tags: (Array.isArray(parsed.tags) && parsed.tags.length > 0) ? parsed.tags.slice(0, 5) : fallbackResult.tags,
+          metrics: (parsed.metrics && typeof parsed.metrics === 'string' && parsed.metrics.trim()) ? parsed.metrics.trim() : fallbackResult.metrics,
+          imagePrompt: (parsed.imagePrompt && typeof parsed.imagePrompt === 'string' && parsed.imagePrompt.trim().length > 15)
+            ? parsed.imagePrompt.replace(/^["']|["']$/g, '').trim()
+            : fallbackResult.imagePrompt,
+        };
+      }
+      throw new Error('Invalid summary JSON');
     });
-
-    const content = response.choices[0]?.message?.content || '';
-    const parsed = extractJson(content);
-
-    if (parsed && typeof parsed === 'object') {
-      return {
-        title: (parsed.title && typeof parsed.title === 'string' && parsed.title.trim()) ? parsed.title.trim() : cleanTitleFallback,
-        description: (parsed.description && typeof parsed.description === 'string' && parsed.description.trim()) ? parsed.description.trim() : fallbackResult.description,
-        tags: (Array.isArray(parsed.tags) && parsed.tags.length > 0) ? parsed.tags.slice(0, 5) : fallbackResult.tags,
-        metrics: (parsed.metrics && typeof parsed.metrics === 'string' && parsed.metrics.trim()) ? parsed.metrics.trim() : fallbackResult.metrics,
-        imagePrompt: (parsed.imagePrompt && typeof parsed.imagePrompt === 'string' && parsed.imagePrompt.trim().length > 15)
-          ? parsed.imagePrompt.replace(/^["']|["']$/g, '').trim()
-          : fallbackResult.imagePrompt,
-      };
-    }
   } catch (err) {
     console.warn('AI project summarization fallback due to error:', err);
   }
@@ -331,9 +389,7 @@ export const suggestPalettesForPrompt = async (
   userPromptText: string,
   config: AiClientConfig = {}
 ): Promise<SuggestPalettesResult> => {
-  const ai = getAiClient(config);
-
-  if (!ai) {
+  if (getFailoverClients(config).length === 0) {
     throw new SecurityError('AI_CONFIGURATION_REQUIRED', 'Palette suggestions require a configured AI provider.');
   }
 
@@ -377,7 +433,8 @@ Output ONLY a valid JSON object matching:
   ]
 }`;
 
-  const callPromise = ai.client.chat.completions.create({
+  return runWithAiFailover(config, async (ai) => {
+    const callPromise = ai.client.chat.completions.create({
       model: ai.model,
       messages: [
         { role: 'system', content: systemPrompt },
@@ -413,20 +470,21 @@ Output ONLY a valid JSON object matching:
           surface: p.surface,
           isDark: p.isDark,
           subOptions: p.subOptions.map((s: any, sIdx: number) => ({
-                id: s.id || `sub-${idx}-${sIdx}`,
-                name: s.name,
-                badge: '',
-                textPrimary: s.textPrimary,
-                textSecondary: s.textSecondary,
-                accent: s.accent,
-                accentHover: s.accentHover,
-                accentGlow: s.accentGlow,
-                border: s.border,
-              })),
+            id: s.id || `sub-${idx}-${sIdx}`,
+            name: s.name,
+            badge: '',
+            textPrimary: s.textPrimary,
+            textSecondary: s.textSecondary,
+            accent: s.accent,
+            accentHover: s.accentHover,
+            accentGlow: s.accentGlow,
+            border: s.border,
+          })),
         })),
       };
     }
-  throw new Error('The palette provider returned an invalid response.');
+    throw new Error('The palette provider returned an invalid response.');
+  });
 };
 
 /**
